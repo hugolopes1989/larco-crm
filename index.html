@@ -96,6 +96,18 @@ main.eq{max-width:1320px;margin:-44px auto 0;padding:0 max(3vw,14px) 40px;positi
 .badge{margin-left:auto;background:var(--coral);color:#fff;font:700 12px Poppins,sans-serif;border-radius:999px;padding:3px 9px}
 .who2{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600}.who2 .av{width:28px;height:28px;font-size:11px}.who2 small{font-weight:500;color:var(--mut)}
 .cc-num{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cc-num b{display:block;font:800 22px/1.1 Poppins,sans-serif}.cc-num span{font-size:11.5px;color:var(--mut)}
+.bar.b95{position:relative;overflow:visible}.bar.b95 i{border-radius:3px}.bar.b95 .m95{position:absolute;top:-4px;bottom:-4px;left:95%;border-left:3px solid #f5a300;text-decoration:none}.bar.b95.m95 i{background:#f5a300}.bar.b95.m100 i{background:var(--ok)}
+.k95{display:block;font-size:12px;margin-top:4px;color:#c25700;font-weight:600}
+.track.t95{position:relative;overflow:visible!important}.track.t95 i{border-radius:4px}.track .m95,.rk-bar .m95{position:absolute;top:-4px;bottom:-4px;left:95%;width:0;border-left:3px solid #f5a300;z-index:3;text-decoration:none}
+.rk-bar .m95{left:var(--c95);top:-2px;bottom:-2px;border-left-width:2px}
+.rk-leg i.ln.c95{border-left:2px solid #f5a300}
+.hc-meta .m-al{display:block;margin-top:6px;font-size:12px;line-height:1.35;color:#fff}.hc-meta.mbaixo .m-al{color:#ffd8a8}.hc-meta.mbaixo .m-al b{color:#ffcc66}
+.hc-meta.m95{border-color:#f5a300;background:rgba(245,163,0,.18)}.hc-meta.m95 .track i{background:linear-gradient(90deg,#f5a300,#ffcc33)}
+.hc-meta.m100{border-color:#3ddc84;background:rgba(61,220,132,.18);animation:mPulso 2.4s ease-in-out 3}.hc-meta.m100 .track i{background:linear-gradient(90deg,#1fa65a,#3ddc84)}
+@keyframes mPulso{50%{box-shadow:0 0 0 6px rgba(61,220,132,.25)}}
+.rf-95{display:block;text-align:right;padding-right:calc(5% - 6px);white-space:nowrap;font-size:11px;color:#c27d00;font-weight:700;margin-top:3px}
+.hc-meta .m-al b{display:inline;font:700 12px Inter,sans-serif}
+.rf-bar.m95 .track i{background:#f5a300}.rf-bar.m100 .track i{background:var(--ok)}
 .track{height:7px;background:#eef1f9;border-radius:4px;overflow:hidden}.track i{display:block;height:100%;background:linear-gradient(90deg,var(--g2),var(--or));border-radius:4px}
 .cc-row{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mut)}.cc-row b{color:var(--ink);margin-left:auto}
 .ring{width:22px;height:22px;border-radius:50%;background:conic-gradient(var(--g2) calc(var(--p)*1%),#e6eaf5 0);-webkit-mask:radial-gradient(circle 7px,transparent 98%,#000 100%);mask:radial-gradient(circle 7px,transparent 98%,#000 100%)}
@@ -495,7 +507,7 @@ function render() {
   const pct = r.meta_m3 ? Math.min(100, 100 * r.projecao_m3 / r.meta_m3) : null;
   const kp = `<div class="kpis">
     <div class="kpi"><b>${nf(r.volume_mes)} m³</b><span>Vendido no mês</span></div>
-    <div class="kpi"><b>${nf(r.projecao_m3)} m³</b><span>Projeção de fechamento${r.meta_m3 ? ` · meta ${nf(r.meta_m3)}` : ' · meta não cadastrada'}</span>${pct!=null?`<div class="bar"><i style="width:${pct}%"></i></div>`:''}</div>
+    <div class="kpi"><b>${nf(r.projecao_m3)} m³</b><span>Projeção de fechamento${r.meta_m3 ? ` · meta ${nf(r.meta_m3)}` : ' · meta não cadastrada'}</span>${pct!=null?`<div class="bar b95 ${metaFase(100 * r.projecao_m3 / r.meta_m3)}"><i style="width:${pct}%"></i><s class="m95" title="${COMISSAO}%: comissão"></s></div><small class="k95">${pct >= 100 ? '🎉 meta batida' : pct >= COMISSAO ? '💰 na comissão (95%+)' : `faltam ${nf(r.meta_m3 * COMISSAO/100 - r.projecao_m3)} m³ p/ ${COMISSAO}%`}</small>`:''}</div>
     <div class="kpi"><b>${nf(r.positivacao_pct,1)}%</b><span>Positivação (${nf(r.positivados_mes)} de ${nf(r.clientes)} clientes)</span></div>
     <div class="kpi ${r.pendencias ? 'alert':''}"><b>${nf(r.pendencias)}</b><span>Contatos pendentes</span></div>
     <div class="kpi"><b>${nf(r.contatos_mes)}</b><span>Contatos no mês (${nf(r.contatos_venda)} com venda)</span></div>
@@ -535,6 +547,10 @@ const AV={"luciene": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAY
 const CART_AV={'PE 01':'vania','PE EMB01':'vania','PE 02':'tayna','PE 06':'gleidson','AL 01':'giovane','PB 01':'luana','RN 01':'leticia','CE 01':'bianka','JUA 01':'mariana','JUA 03':'mariana','JUA 02':'cinthya','JUA 04':'diego','MA 01':'katia','MA 02':'mardonio','MA 05':'simone','MA 06':'luciene','PI 01':'nathali','SNP 01':'jaderson'};
 const avKey = nome => { const k = (nome||'').split(' ')[0].normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase(); return ({nathaly:'nathali'})[k] || k; };
 const avImg = (key, cls='') => AV[key] ? `<img class="avi ${cls}" src="${AV[key]}" alt="">` : '';
+// Comissão começa em 95% da meta: primeiro alerta. Em 100%, comemoração.
+const COMISSAO = 95;
+const metaFase = pct => pct == null ? '' : pct >= 100 ? 'm100' : pct >= COMISSAO ? 'm95' : 'mbaixo';
+const marca95 = () => `<s class="m95" title="${COMISSAO}% da meta: a partir daqui tem comissão"></s>`;
 function heroConsultor(r) {
   const meu = !S.gestao; const key = meu ? avKey(S.me.nome) : CART_AV[S.cart];
   const nome = meu ? (S.me.nome||'').split(' ')[0] : (r.consultor_nome||'');
@@ -545,7 +561,9 @@ function heroConsultor(r) {
     : nHoje ? `Hoje você tem <b>${nHoje}</b> cliente${nHoje>1?'s':''} para ligar. Bora pra cima!` : 'Nenhuma pendência na fila de hoje. Que tal abrir a aba de prospects?';
   return `<section class="hc"><div class="hc-in">${AV[key] ? `<div class="hc-ph">${avImg(key)}</div>` : `<div class="hc-ph ini">${iniciais(nome)}</div>`}
     <div class="hc-t"><p class="eyebrow">${esc(S.cart)}${S.me.perfil==='externo'?' · Externo':''}</p><h2>${meu?`${saud}, ${esc(nome)}!`:esc(nome)}</h2><p class="hsub">${frase}</p></div>
-    ${pct!=null?`<div class="hc-meta"><span>Rumo à meta</span><b>${nf(pct,0)}%</b><div class="track"><i style="width:${Math.min(100,pct)}%"></i></div><em>${nf(r.projecao_m3)} de ${nf(r.meta_m3)} m³ projetados</em></div>`:''}
+    ${pct!=null?`<div class="hc-meta ${metaFase(pct)}"><span>Rumo à meta</span><b>${nf(pct,0)}%${pct >= 100 ? ' 🎉' : pct >= COMISSAO ? ' 💰' : ''}</b><div class="track t95"><i style="width:${Math.min(100,pct)}%"></i>${marca95()}</div>
+      <em>${nf(r.projecao_m3)} de ${nf(r.meta_m3)} m³ projetados</em>
+      <small class="m-al">${pct >= 100 ? 'Meta batida! Parabéns! 🏆' : pct >= COMISSAO ? `Comissão garantida! Faltam ${nf(r.meta_m3 - r.projecao_m3)} m³ para os 100%` : `Faltam <b>${nf(r.meta_m3 * COMISSAO/100 - r.projecao_m3)} m³</b> para os ${COMISSAO}% (comissão)`}</small></div>`:''}
   </div></section>`;
 }
 /* ---------- LISTAS ---------- */
@@ -1647,7 +1665,10 @@ function rfPlano(c, D) {
   const st = rfStatus(c); const b = [];
   if (c.falta <= 0.5) b.push(`Com o que já está lançado para hoje, a meta está batida. Agora é passar da meta: os clientes abaixo costumam comprar mais.`);
   else {
-    b.push(`Faltam <b>${nf(c.falta)} m³</b> em ${rfDias(D.dias_rest)} de venda: <b>${nf(c.por_dia)} m³ por dia</b> (seu ritmo no mês é ${nf(c.ritmo)} m³/dia).`);
+    const f95 = c.meta * COMISSAO/100 - c.vendido - c.hoje;
+    if (f95 > 0.5) b.push(`<b>Primeiro alvo: ${COMISSAO}% da meta</b>, que é quando a comissão começa. Faltam <b>${nf(f95)} m³</b>: ${nf(f95 / Math.max(D.dias_rest, 0.5))} m³ por dia. Force agora para chegar lá!`);
+    else b.push(`<b>Comissão garantida</b>: você já passou dos ${COMISSAO}%. Agora é buscar os 100%.`);
+    b.push(`Faltam <b>${nf(c.falta)} m³</b> para os 100% em ${rfDias(D.dias_rest)} de venda: <b>${nf(c.por_dia)} m³ por dia</b> (seu ritmo no mês é ${nf(c.ritmo)} m³/dia).`);
     if (c.potencial >= c.falta) b.push(`Os ${nf(c.n_atrasados)} clientes que estão comprando abaixo do normal somam <b>${nf(c.potencial)} m³</b>: dá para fechar a meta só com eles. Comece pelos maiores da lista.`);
     else if (c.potencial > 0) b.push(`Os clientes que estão comprando abaixo do normal somam ${nf(c.potencial)} m³ (${nf(100*c.potencial/c.falta,0)}% do que falta). O resto precisa vir de pedidos maiores dos clientes ativos e de reativação.`);
     if (D.dias_rest <= 3) b.push(`Peça hoje os pedidos de sábado (meio dia) e de segunda: no último dia não dá tempo de recuperar.`);
@@ -1657,10 +1678,10 @@ function rfPlano(c, D) {
 }
 function rfCaixa(c, D, cons) {
   const st = rfStatus(c); const fimTxt = new Date(D.fim + 'T12:00:00').toLocaleDateString('pt-BR', {month:'long'});
-  return `<section class="rf rf-${st.k}"><div class="rf-h"><div><p class="eyebrow">Reta final de ${esc(fimTxt)} · faltam ${rfDias(D.dias_rest)} de venda</p><h3>${c.falta <= 0.5 ? 'Meta garantida! 🎉' : `Faltam ${nf(c.falta)} m³ para bater a meta`}</h3></div><span class="rf-st">${st.t}</span></div>
+  return `<section class="rf rf-${st.k}"><div class="rf-h"><div><p class="eyebrow">Reta final de ${esc(fimTxt)} · faltam ${rfDias(D.dias_rest)} de venda</p><h3>${c.falta <= 0.5 ? 'Meta batida! 🎉' : c.pct >= COMISSAO ? `Comissão garantida! 💰 Faltam ${nf(c.falta)} m³ para os 100%` : `Faltam ${nf(c.meta * COMISSAO/100 - c.vendido - c.hoje)} m³ para os ${COMISSAO}% (comissão)`}</h3></div><span class="rf-st">${st.t}</span></div>
     <div class="rf-k"><div><span>Meta</span><b>${nf(c.meta)}</b></div><div><span>Vendido${c.vendas_ate ? ' até ' + new Date(c.vendas_ate + 'T12:00:00').toLocaleDateString('pt-BR', {day:'2-digit', month:'2-digit'}) : ''}</span><b>${nf(c.vendido)}</b></div>
       <div><span>Lançado para hoje</span><b>${nf(c.hoje)}</b></div><div><span>Precisa por dia</span><b>${c.falta > 0.5 ? nf(c.por_dia) : '–'}</b><em>ritmo ${nf(c.ritmo)}/dia</em></div>
-      <div class="rf-bar"><span>${nf(c.pct, 0)}% da meta</span><div class="track"><i style="width:${Math.min(100, c.pct)}%"></i></div></div></div>
+      <div class="rf-bar ${metaFase(c.pct)}"><span>${nf(c.pct, 0)}% da meta</span><div class="track t95"><i style="width:${Math.min(100, c.pct)}%"></i>${marca95()}</div><small class="rf-95">▲ ${COMISSAO}%: comissão</small></div></div>
     <ul class="rf-p">${rfPlano(c, D).map(x => `<li>${x}</li>`).join('')}</ul>
     ${(c.clientes||[]).length ? `<h4>Onde atacar · clientes comprando abaixo do normal</h4><div class="rf-cl">${c.clientes.map(x => `<button class="rf-c" ${cons ? `data-id="${x.id}"` : ''} title="Compra em média ${nf(x.media)} m³/mês; em ${esc(fimTxt)} comprou ${nf(x.mes)} m³; última compra ${x.ult ? new Date(x.ult + 'T12:00:00').toLocaleDateString('pt-BR') : '–'}"><b>${esc(x.nome)}</b><span>${esc(x.municipio||'')}${x.uf ? '/' + esc(x.uf) : ''}</span><em>costuma ${nf(x.media)} m³ · comprou ${nf(x.mes)} · <strong>~${nf(x.gap)} m³ a buscar</strong></em></button>`).join('')}</div>` : ''}
   </section>`;
@@ -1689,9 +1710,9 @@ async function carregarRFEquipe() {
   const rows = L.map((c,i) => { const st = rfStatus(c); const vend = 100*c.vendido/c.meta, hj = 100*c.hoje/c.meta; const k = CART_AV[c.carteira];
     return `<button class="rk-r" data-c="${esc(c.carteira)}"><span class="rk-pos">${med(i)}</span>
       <span class="rk-who">${AV[k] ? avImg(k, 'rk-av') : `<span class="rk-av ini">${iniciais(c.consultor)}</span>`}<span><b>${esc(c.carteira)}</b><small>${esc(c.consultor||'')}</small></span></span>
-      <span class="rk-bar"><i class="v rf-${st.k}" style="width:${X(vend)}%"></i><i class="h" style="left:${X(vend)}%;width:${X(Math.min(hj, esc100 - vend))}%"></i></span>
+      <span class="rk-bar"><s class="m95"></s><i class="v rf-${st.k}" style="width:${X(vend)}%"></i><i class="h" style="left:${X(vend)}%;width:${X(Math.min(hj, esc100 - vend))}%"></i></span>
       <span class="rk-pct rf-${st.k}">${nf(c.pct,0)}%</span>
-      <span class="rk-falta">${c.falta > 0.5 ? `faltam <b>${nf(c.falta)}</b> m³` : `<b class="ok">+${nf(c.vendido + c.hoje - c.meta)}</b> m³ acima`}</span></button>`; }).join('');
+      <span class="rk-falta">${c.falta <= 0.5 ? `<b class="ok">+${nf(c.vendido + c.hoje - c.meta)}</b> m³ acima 🎉` : c.pct >= COMISSAO ? `💰 comissão · faltam <b>${nf(c.falta)}</b>` : `faltam <b>${nf(c.meta*COMISSAO/100 - c.vendido - c.hoje)}</b> p/ ${COMISSAO}%`}</span></button>`; }).join('');
   const crit = L.filter(c => c.falta > 0.5 && ['cr','fo'].includes(rfStatus(c).k)).sort((a,b) => a.pct - b.pct).map(c => {
     const r = res[c.carteira] || {}; const nome = (c.consultor||'').split(' ')[0]; const gap = esp - c.pct; const x = c.por_dia / Math.max(1, c.ritmo); const b = [];
     b.push(`Está em <b>${nf(c.pct,0)}%</b> da meta quando o calendário já está em ${nf(esp,0)}%: <b>${nf(gap,0)} pontos atrás</b>. Para fechar, precisa vender <b>${nf(x,1)}×</b> o ritmo que manteve o mês inteiro (${nf(c.por_dia)} contra ${nf(c.ritmo)} m³/dia).`);
@@ -1703,11 +1724,11 @@ async function carregarRFEquipe() {
     const top = (c.clientes||[]).slice(0,3).map(x => `${esc(x.nome)} (~${nf(x.gap)})`).join(', ');
     return `<div class="cr-c rf-${rfStatus(c).k}"><div class="cr-h"><b>${esc(c.carteira)} · ${esc(nome)}</b><span class="rf-tag rf-${rfStatus(c).k}">${rfStatus(c).t}</span></div>
       <p>${b.join(' ')}</p>${top ? `<p class="cr-a"><b>Cobrar hoje:</b> ${top}.</p>` : ''}</div>`; }).join('');
-  const bat = L.filter(c => c.falta <= 0.5).length, rit = L.filter(c => c.falta > 0.5 && rfStatus(c).k === 'ok').length;
+  const n95 = L.filter(c => c.falta > 0.5 && c.pct >= COMISSAO).length; const bat = L.filter(c => c.falta <= 0.5).length, rit = L.filter(c => c.falta > 0.5 && rfStatus(c).k === 'ok').length;
   box.innerHTML = `<div class="bh"><div><h3>Metas de ${esc(mesTxt)} · ranking</h3><p class="sub">Vendido + lançado para hoje, em % da meta. A linha pontilhada mostra onde a carteira deveria estar hoje pelo calendário (${nf(esp,0)}%). Faltam ${nf(D.dias_rest, D.dias_rest % 1 ? 1 : 0)} dias de venda.</p></div>
-      <div class="rk-sum"><div><b>${nf(100*feitoT/metaT,0)}%</b><span>equipe</span></div><div><b>${bat}</b><span>bateram</span></div><div><b>${rit}</b><span>no ritmo</span></div><div><b>${nf(sm('falta'))}</b><span>m³ faltando</span></div></div></div>
-    <div class="rk"><div class="rk-grid" style="--esp:${X(esp)}%;--cem:${X(100)}%">${rows}</div>
-      <div class="rk-leg"><span><i class="v rf-ok"></i>vendido</span><span><i class="h"></i>lançado hoje</span><span><i class="ln"></i>esperado hoje</span><span><i class="ln cem"></i>meta (100%)</span></div></div>
+      <div class="rk-sum"><div><b>${nf(100*feitoT/metaT,0)}%</b><span>equipe</span></div><div><b>${bat}</b><span>bateram</span></div><div><b>${n95}</b><span>na comissão (${COMISSAO}%+)</span></div><div><b>${rit}</b><span>no ritmo</span></div><div><b>${nf(sm('falta'))}</b><span>m³ faltando</span></div></div></div>
+    <div class="rk"><div class="rk-grid" style="--esp:${X(esp)}%;--cem:${X(100)}%;--c95:${X(COMISSAO)}%">${rows}</div>
+      <div class="rk-leg"><span><i class="v rf-ok"></i>vendido</span><span><i class="h"></i>lançado hoje</span><span><i class="ln"></i>esperado hoje</span><span><i class="ln c95"></i>${COMISSAO}% (comissão)</span><span><i class="ln cem"></i>meta (100%)</span></div></div>
     ${crit ? `<div class="cr"><h4>Quem está ruim, e por quê</h4><div class="cr-g">${crit}</div></div>` : ''}`;
   box.querySelectorAll('.rk-r').forEach(b => b.onclick = async () => { S.cart = b.dataset.c; S.tab = 'hoje'; await abrir(); });
 }
