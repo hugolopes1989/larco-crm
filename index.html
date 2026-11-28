@@ -1225,11 +1225,21 @@ function larqSet(i) {
   else if (d.carteira) W.querySelector('.lq-cl').onclick = async () => { W.classList.remove('open'); S.cart = d.carteira; S.tab = 'hoje'; await abrir(); };
   W.querySelector('.lq-n2').textContent = L.length;
 }
+// Último dia do mês (se cair no domingo, vale o sábado): mensagem motivacional do Larquinho para toda a equipe. Teste: ?lqfim=1
+function larqFimMes(hoje) {
+  const d = hoje ? new Date(hoje + 'T12:00:00') : hojeSP();
+  const ult = new Date(d.getFullYear(), d.getMonth() + 1, 0, 12); if (ult.getDay() === 0) ult.setDate(ult.getDate() - 1);
+  if (!/[?&]lqfim=1/.test(location.search) && d.getDate() !== ult.getDate()) return null;
+  const mes = d.toLocaleDateString('pt-BR', {month:'long'});
+  return {tipo:'fim_mes', humor:'festa', titulo:`Hoje fecha ${mes}! 🏁`,
+    texto:`É o último dia do mês e cada ligação, cada visita e cada pedido conta. Dê o seu melhor, faça bem feito e cuide de cada cliente como se fosse o único. O que a gente constrói hoje é o resultado que todo mundo vai ver amanhã. Vamos fechar ${mes} com orgulho do nosso trabalho. Bora, time Larco! 💙🧡`};
+}
 async function carregarLarq(eq) {
   const alvo = eq ? '__equipe' : S.cart;
   if (!alvo) { const w = $('#larq'); if (w) w.remove(); return; }
   if ($('#larq') && LQ.cart === alvo) return;
   let D; try { D = eq ? await rpc('larquinho_equipe', {}) : await rpc('larquinho_dicas', {p_carteira: S.cart}); } catch(e) { const w = $('#larq'); if (w) w.remove(); return; }
+  const fim = larqFimMes(D.hoje); if (fim) { D.dicas = [fim, ...(D.dicas || [])]; }
   LQ = {cart: alvo, D, i: 0};
   let W = $('#larq'); if (!W) { W = document.createElement('div'); W.id = 'larq'; document.body.appendChild(W); }
   W.innerHTML = `<div class="lq-b"></div><button class="lq-m" title="Larquinho"></button><span class="lq-n2"></span>`;
