@@ -1617,7 +1617,13 @@ const EST_TIPO = {
   emp_conc:['Empréstimo concedido / devolvido','sai','↗️'], transf_saida:['Transferência para outra filial','sai','🚛'],
   ajuste:['Corrigir pela medição','aju','📏'], abertura:['Abertura','abe','🟢']};
 const podeEst = () => S.me && (['supervisor','gerente_corp'].includes(S.me.perfil) || S.me.perfil === 'faturamento');
-const fmtL = v => v == null ? '–' : `${nf(v)} L`;
+// Estoque: o banco guarda litros; a tela mostra e recebe m³ (até 1 casa decimal)
+const m3 = v => v == null ? '–' : (Math.abs(v) >= 100000 || Math.round(v) % 1000 === 0 ? nf(v / 1000) : nf(v / 1000, 1).replace(/,0$/, ''));
+const fmtL = v => v == null ? '–' : `${m3(v)} m³`;
+const lerM3 = s => { s = (s || '').replace(/\./g, '').replace(',', '.').replace(/[^\d.]/g, ''); return s === '' ? '' : Math.round(parseFloat(s) * 1000); };
+const mascM3 = i => i.addEventListener('input', () => { let v = i.value.replace(/[^\d,]/g, ''); const k = v.indexOf(',');
+  let a = k >= 0 ? v.slice(0, k) : v, b = k >= 0 ? v.slice(k + 1).replace(/,/g, '').slice(0, 3) : null;
+  a = a.replace(/^0+(?=\d)/, ''); i.value = (a ? Number(a).toLocaleString('pt-BR') : (b != null ? '0' : '')) + (b != null ? ',' + b : ''); });
 async function telaEstoque(volta) {
   EST.volta = volta || EST.volta; S.view = 'est'; clearInterval(F.timer); clearInterval(P.timer);
   $('#app').innerHTML = `<header><button type="button" class="brand home" id="bHome" title="Voltar"><img class="lgimg" src="${LOGO_W}" alt="Larco"><span class="crm">CRM</span></button><h1>Estoque</h1><span class="sp"></span>
@@ -1657,19 +1663,19 @@ function desenharEst() {
       <label class="est-dt">Dia <input type="date" id="estData" value="${EST.data}" max="${iso(hojeSP())}"></label>
     </div>
     ${alertas.length ? `<div class="est-alerta"><b>⚠ Se vender o que já está lançado, vai faltar produto</b>
-      <ul>${alertas.map(a => `<li><b>${esc(nomeT(a.terminal_id))} · ${EST_PN[a.produto]}</b>: ${a.disponivel < 0 ? `faltam <b>${nf(-a.disponivel)} L</b>` : `sobram só <b>${nf(a.disponivel)} L</b>`} depois dos pedidos</li>`).join('')}</ul></div>` : ''}
+      <ul>${alertas.map(a => `<li><b>${esc(nomeT(a.terminal_id))} · ${EST_PN[a.produto]}</b>: ${a.disponivel < 0 ? `faltam <b>${m3(-a.disponivel)} m³</b>` : `sobram só <b>${m3(a.disponivel)} m³</b>`} depois dos pedidos</li>`).join('')}</ul></div>` : ''}
     ${terms.map(t => cartaoEstT(t, its.filter(i => i.terminal_id === t.id), hoje)).join('')}
     <section class="card est-movs"><h3>Lançamentos de ${dt(EST.data)}</h3>
-      ${movs.length ? `<table class="ptab"><thead><tr><th>Hora</th><th>Terminal</th><th>Produto</th><th>Tipo</th><th class="r">Litros</th><th>Obs.</th><th>Quem</th><th></th></tr></thead><tbody>
+      ${movs.length ? `<table class="ptab"><thead><tr><th>Hora</th><th>Terminal</th><th>Produto</th><th>Tipo</th><th class="r">m³</th><th>Obs.</th><th>Quem</th><th></th></tr></thead><tbody>
         ${movs.map(v => { const tp = EST_TIPO[v.tipo] || [v.tipo,'']; const sinal = tp[1] === 'sai' ? '−' : tp[1] === 'aju' ? (v.litros >= 0 ? '+' : '−') : tp[1] === 'ent' ? '+' : '';
           return `<tr><td>${new Date(v.criado_em).toLocaleTimeString('pt-BR', {timeZone:'America/Sao_Paulo', hour:'2-digit', minute:'2-digit'})}</td><td>${esc(nomeT(v.terminal_id))}</td><td>${EST_PN[v.produto]}</td>
-          <td>${tp[2]||''} ${tp[0]}</td><td class="r"><b class="${tp[1]}">${sinal}${nf(Math.abs(v.litros))}</b>${v.tipo === 'ajuste' ? `<br><small>medido ${nf(v.medido)}</small>` : ''}</td>
+          <td>${tp[2]||''} ${tp[0]}</td><td class="r"><b class="${tp[1]}">${sinal}${m3(Math.abs(v.litros))}</b>${v.tipo === 'ajuste' ? `<br><small>medido ${m3(v.medido)}</small>` : ''}</td>
           <td><small>${esc([v.destino, v.justificativa].filter(Boolean).join(' · '))}</small></td><td><small>${esc((v.quem||'').split(' ')[0])}</small></td>
           <td>${(v.meu && hoje) || ['supervisor','gerente_corp'].includes(S.me.perfil) ? `<button class="lnk" data-del="${v.id}">Excluir</button>` : ''}</td></tr>`; }).join('')}</tbody></table>`
         : '<p class="sub">Nenhum lançamento neste dia.</p>'}
     </section>
     <p class="sub est-nota">Abertura = fechamento do dia anterior. <b>Vendido</b> vem do SICOF a cada atualização${fatHora ? ` (última: ${fatHora})` : ''}; gasolina C = 68% gasolina A + 32% anidro, diesel B = 85% diesel A + 15% B100.
-      <b>Disponível</b> = estoque − o que ainda vai sair pelos pedidos lançados. Alerta abaixo de ${nf(D.margem)} L.</p>`;
+      <b>Disponível</b> = estoque − o que ainda vai sair pelos pedidos lançados. Alerta abaixo de ${m3(D.margem)} m³. Volumes em m³.</p>`;
   m.querySelectorAll('[data-ef]').forEach(b => b.onclick = () => { EST.fil = b.dataset.ef; carregarEst(); });
   $('#estData').onchange = e => { EST.data = e.target.value || iso(hojeSP()); carregarEst(); };
   m.querySelectorAll('[data-lanc]').forEach(b => b.onclick = () => modalEst(+b.dataset.lanc));
@@ -1677,19 +1683,19 @@ function desenharEst() {
   m.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
     if (!confirm('Excluir este lançamento?')) return;
     try { await rpc('estoque_excluir', {p_id: +b.dataset.del}); toast('Lançamento excluído.'); carregarEst(); } catch(e) { toast(e.message || 'Não deu para excluir.'); } });
-  m.querySelectorAll('.est-ab input').forEach(i => i.addEventListener('input', () => { const d = i.value.replace(/\D/g,''); i.value = d ? Number(d).toLocaleString('pt-BR') : ''; }));
+  m.querySelectorAll('.est-ab input').forEach(mascM3);
 }
 function cartaoEstT(t, its, hoje) {
   const semAb = its.filter(i => i.abertura == null);
   const linha = i => { const al = i.disponivel != null && i.disponivel < EST.D.margem;
     return `<tr class="${al ? 'al' : ''}"><td><b>${EST_PN[i.produto]}</b></td><td class="r">${fmtL(i.abertura)}</td>
-      <td class="r ent">${i.entradas ? '+' + nf(i.entradas) : '–'}</td><td class="r sai">${i.saidas ? '−' + nf(i.saidas) : '–'}</td>
-      <td class="r aju">${i.ajustes ? (i.ajustes > 0 ? '+' : '−') + nf(Math.abs(i.ajustes)) : '–'}</td>
-      <td class="r">${i.faturado ? '−' + nf(i.faturado) : '–'}</td><td class="r"><b>${fmtL(i.estoque)}</b></td>
-      <td class="r mut">${i.lancado ? nf(i.lancado) : '–'}</td><td class="r disp"><b>${fmtL(i.disponivel)}</b>${al ? ' ⚠' : ''}</td></tr>`; };
+      <td class="r ent">${i.entradas ? '+' + m3(i.entradas) : '–'}</td><td class="r sai">${i.saidas ? '−' + m3(i.saidas) : '–'}</td>
+      <td class="r aju">${i.ajustes ? (i.ajustes > 0 ? '+' : '−') + m3(Math.abs(i.ajustes)) : '–'}</td>
+      <td class="r">${i.faturado ? '−' + m3(i.faturado) : '–'}</td><td class="r"><b>${fmtL(i.estoque)}</b></td>
+      <td class="r mut">${i.lancado ? m3(i.lancado) : '–'}</td><td class="r disp"><b>${fmtL(i.disponivel)}</b>${al ? ' ⚠' : ''}</td></tr>`; };
   return `<section class="card est-t"><div class="est-th"><h3>${esc(t.nome)}</h3>${hoje && !semAb.length ? `<button class="btn" data-lanc="${t.id}">+ Lançar movimento</button>` : ''}</div>
-    ${semAb.length ? `<div class="est-ab"><b>🟢 Abertura de ${dt(EST.data)}: informe o estoque de cada produto no <u>início do dia</u>, antes do primeiro carregamento (em litros)</b>
-      <div class="est-abg">${semAb.map(i => `<label>${EST_PN[i.produto]}<input inputmode="numeric" data-abp="${i.produto}" placeholder="0"></label>`).join('')}</div>
+    ${semAb.length ? `<div class="est-ab"><b>🟢 Abertura de ${dt(EST.data)}: informe o estoque de cada produto no <u>início do dia</u>, antes do primeiro carregamento (em m³)</b>
+      <div class="est-abg">${semAb.map(i => `<label>${EST_PN[i.produto]}<input inputmode="decimal" data-abp="${i.produto}" placeholder="0 m³"></label>`).join('')}</div>
       <button class="btn" data-abs="${t.id}">Salvar abertura</button></div>` : ''}
     ${semAb.length === its.length ? '' : `<div class="scroll"><table class="ptab est-tab"><thead><tr><th>Produto</th><th class="r">Abertura</th><th class="r">Entradas</th><th class="r">Saídas</th><th class="r">Ajustes</th><th class="r">Vendido (SICOF)</th><th class="r">Estoque agora</th><th class="r">Pedidos lançados</th><th class="r">Disponível</th></tr></thead>
       <tbody>${its.filter(i => i.abertura != null).map(linha).join('')}</tbody></table></div>`}
@@ -1697,7 +1703,7 @@ function cartaoEstT(t, its, hoje) {
 }
 async function salvarAbertura(tid) {
   const box = document.querySelector(`[data-abs="${tid}"]`).closest('.est-ab');
-  const vals = [...box.querySelectorAll('[data-abp]')].map(i => [i.dataset.abp, i.value.replace(/\D/g,'')]);
+  const vals = [...box.querySelectorAll('[data-abp]')].map(i => [i.dataset.abp, lerM3(i.value)]);
   const vaz = vals.filter(([,v]) => v === '');
   if (vaz.length) return toast(`Preencha todos os produtos (use 0 se o tanque estiver vazio): falta ${vaz.map(([p]) => EST_PN[p]).join(', ')}.`);
   try { for (const [p, v] of vals) await rpc('estoque_lancar', {p_data: EST.data, p_terminal: tid, p_produto: p, p_tipo: 'abertura', p_litros: +v});
@@ -1716,23 +1722,23 @@ function modalEst(tid) {
       <div class="est-tg"><span>Saiu produto (sem ser venda)</span>${['emp_conc','transf_saida'].map(k => `<button class="est-b sai ${st.tipo === k ? 'on' : ''}" data-t="${k}">${EST_TIPO[k][2]} ${EST_TIPO[k][0]}</button>`).join('')}</div>
       <div class="est-tg"><span>A medição não bate</span><button class="est-b aju ${st.tipo === 'ajuste' ? 'on' : ''}" data-t="ajuste">📏 Corrigir pela medição</button></div>
       ${st.tipo ? `<p class="est-st">2. Qual produto?</p><div class="est-tg">${its.map(i => `<button class="est-b ${st.prod === i.produto ? 'on' : ''}" data-p="${i.produto}">${EST_PN[i.produto]}</button>`).join('')}</div>` : ''}
-      ${st.tipo && st.prod ? `<p class="est-st">3. ${st.tipo === 'ajuste' ? `Quanto você mediu agora? <small>(o CRM calcula ${fmtL(it.estoque)} com o que o SICOF já faturou; meça com o carregamento parado)</small>` : 'Quantos litros?'}</p>
-        <input id="esL" class="est-in" inputmode="numeric" placeholder="litros">
+      ${st.tipo && st.prod ? `<p class="est-st">3. ${st.tipo === 'ajuste' ? `Quanto você mediu agora? <small>(o CRM calcula ${fmtL(it.estoque)} com o que o SICOF já faturou; meça com o carregamento parado)</small>` : 'Quantos m³?'}</p>
+        <input id="esL" class="est-in" inputmode="decimal" placeholder="m³ (ex.: 45 ou 12,5)">
         ${st.tipo === 'transf_saida' ? `<label class="est-lb">Para qual filial?<select id="esDest"><option value="">Escolha…</option>${fils.filter(f => f !== (EST.fils.find(x => x.codigo === EST.fil)||{}).nome).map(f => `<option>${f}</option>`).join('')}</select></label>` : ''}
         ${['emp_rec','emp_conc'].includes(st.tipo) ? `<label class="est-lb">${st.tipo === 'emp_rec' ? 'De qual distribuidora?' : 'Para qual distribuidora?'}<input id="esDest" placeholder="ex.: Petrobahia"></label>` : ''}
         <label class="est-lb">${st.tipo === 'ajuste' ? 'Justificativa (obrigatória)' : 'Observação (opcional)'}<input id="esJ" placeholder="${st.tipo === 'ajuste' ? 'ex.: medição de régua às 7h' : 'ex.: navio NT Recife'}"></label>` : ''}
       <div class="mact"><button class="btn sec" id="esX">Cancelar</button><button class="btn" id="esOk" ${st.tipo && st.prod ? '' : 'disabled'}>Salvar</button></div></div>`;
     d.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { st.tipo = b.dataset.t; draw(); });
     d.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { st.prod = b.dataset.p; draw(); setTimeout(() => d.querySelector('#esL') && d.querySelector('#esL').focus(), 30); });
-    const L = d.querySelector('#esL'); if (L) L.addEventListener('input', () => { const v = L.value.replace(/\D/g,''); L.value = v ? Number(v).toLocaleString('pt-BR') : ''; });
+    const L = d.querySelector('#esL'); if (L) mascM3(L);
     d.querySelector('#esX').onclick = () => d.remove();
     d.querySelector('#esOk').onclick = async () => {
-      const v = (d.querySelector('#esL')?.value || '').replace(/\D/g,''); const dest = d.querySelector('#esDest')?.value || null; const j = d.querySelector('#esJ')?.value || null;
-      if (v === '' || (st.tipo !== 'ajuste' && +v === 0)) return toast('Informe os litros.');
+      const v = lerM3(d.querySelector('#esL')?.value); const dest = d.querySelector('#esDest')?.value || null; const j = d.querySelector('#esJ')?.value || null;
+      if (v === '' || (st.tipo !== 'ajuste' && +v === 0)) return toast('Informe o volume em m³.');
       if (st.tipo === 'transf_saida' && !dest) return toast('Escolha a filial de destino.');
       if (st.tipo === 'ajuste' && !(j||'').trim()) return toast('Escreva a justificativa do ajuste.');
       try { const r = await rpc('estoque_lancar', {p_data: EST.data, p_terminal: tid, p_produto: st.prod, p_tipo: st.tipo, p_litros: +v, p_justificativa: j, p_destino: dest});
-        d.remove(); toast(st.tipo === 'ajuste' ? `Ajuste salvo: ${r.litros >= 0 ? '+' : '−'}${nf(Math.abs(r.litros))} L ✅` : 'Lançamento salvo ✅'); carregarEst();
+        d.remove(); toast(st.tipo === 'ajuste' ? `Ajuste salvo: ${r.litros >= 0 ? '+' : '−'}${m3(Math.abs(r.litros))} m³ ✅` : 'Lançamento salvo ✅'); carregarEst();
       } catch(e) { toast(e.message || 'Não deu para salvar.'); }
     };
   };
