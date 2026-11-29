@@ -212,6 +212,7 @@ button.lnk{border:0;background:none;color:#d63b33;cursor:pointer;font:600 13px I
 .mf-v{width:120px;border:1.5px solid var(--line);border-radius:9px;padding:7px 9px;font:700 15px Inter,sans-serif;text-align:right}.mf-v:focus{border-color:var(--or);outline:none}.mf-v::placeholder{color:#c3c8d8;font-weight:500}
 th.mf-in,td.mf-in{background:#fff8ef}
 .mf-ant{display:inline-block;margin-left:10px;font:500 13px Inter,sans-serif;color:var(--mut)}.mf-fim{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;padding:10px 14px;border-radius:12px;background:#fff4e5;color:#7a4a00}.mf-fim .sp{flex:1}.mf-fim.ok{background:#effaf3;color:#146c3b}.mf-fim.neg{background:#fff1ef;color:#8a1d17}
+.lq-ln{list-style:none;margin:6px 0 2px;padding:0;display:grid;gap:7px}.lq-ln li{display:flex;gap:8px;align-items:flex-start;background:#f5f7fd;border-radius:10px;padding:7px 9px}.lq-ln li>span{font-size:17px;line-height:1.2}.lq-ln b{display:block;font-size:13.5px;color:var(--g)}.lq-ln small{display:block;font-size:11.5px;color:var(--mut);margin-top:2px;line-height:1.35}
 .vt-res{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 10px}.vt-res>div{background:#f5f7fd;border-radius:10px;padding:8px 12px;min-width:110px}.vt-res small{display:block;color:var(--mut);font-size:12px}.vt-res b{font:700 18px Poppins,sans-serif}.vt-res b.neg{color:#d63b33}.modal .plist td:nth-child(3){white-space:nowrap}
 .vt-cart{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.vt-cart span{background:#eef2ff;border-radius:999px;padding:3px 10px;font-size:13px}
 .pcard .pt{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:6px 0;border-top:1px solid #eef1f7}.pcard .pt small{color:var(--mut)}
@@ -1263,7 +1264,7 @@ function larqSet(i) {
   W.querySelector('.lq-m').innerHTML = larqImg(d.humor);
   W.querySelector('.lq-b').innerHTML = `<button class="lq-x" title="Fechar">×</button>
     ${LQ.i === 0 ? (S.gestao && LQ.cart !== '__equipe' ? `<p class="lq-oi">Dicas da carteira ${esc(LQ.cart)} · ${esc((LQ.D.consultor||'').split(' ')[0])}</p>` : `<p class="lq-oi">${esc(LQ.D.saudacao)}, ${esc((LQ.D.consultor||'').split(' ')[0])}! 👋</p>`) : ''}
-    <h4>${esc(d.titulo)}</h4><p>${esc(d.texto)}</p>
+    <h4>${esc(d.titulo)}</h4><p>${esc(d.texto)}</p>${(d.linhas||[]).length ? `<ul class="lq-ln">${d.linhas.map(l => `<li><span>${esc(l.ico||'•')}</span><div><b>${esc(l.txt)}</b>${l.sub ? `<small>${esc(l.sub)}</small>` : ''}</div></li>`).join('')}</ul>` : ''}
     <div class="lq-f">${d.cliente_id ? `<button class="lq-cl">Abrir cliente</button>` : d.carteira ? `<button class="lq-cl">Abrir ${esc(d.carteira)}</button>` : '<span></span>'}
       <span class="lq-nav"><button class="lq-p">‹</button>${LQ.i+1}/${L.length}<button class="lq-n">›</button></span></div>`;
   W.querySelector('.lq-x').onclick = e => { e.stopPropagation(); W.classList.remove('open'); };
