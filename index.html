@@ -2992,7 +2992,7 @@ async function abrirMeta() {
 
 /* ---------- LARCO NOEL (campanha dez/2026) ----------
    Liga sozinho de 01 a 31/12. Para testar antes: abra o CRM com ?natal=1 no endereço. */
-const NOEL = { ini:'2026-12-01', fim:'2026-12-31', fimJanelas:'2026-12-24', jan:null, abertas:[], pres:[], vend:null, t:0, boot:false, reg:null, diaSel:null };
+const NOEL = { ini:'2026-12-01', fim:'2026-12-31', fimJanelas:'2026-12-23', diaPremio:'2026-12-24', jan:null, abertas:[], pres:[], vend:null, t:0, boot:false, reg:null, diaSel:null };
 const noelTeste = (() => { const q = /[?&]natal=1/.test(location.search); try { if (q) sessionStorage.setItem('larconoel_teste','1'); return sessionStorage.getItem('larconoel_teste') === '1'; } catch(e) { return q; } })();
 const noelHoje = () => iso(hojeSP());
 const noelAtivo = () => { if (!S.me || S.me.perfil === 'faturamento') return false; const h = noelHoje(); return noelTeste || (h >= NOEL.ini && h <= NOEL.fim); };
@@ -3022,7 +3022,8 @@ function noelDiasRest() { let t = 0; const d = hojeSP(); d.setHours(12,0,0,0); c
   while (d <= fim) { const w = d.getDay(); if (iso(d) !== '2026-12-25') t += w === 0 ? 0 : w === 6 ? 0.5 : 1; d.setDate(d.getDate() + 1); } return t; }
 function noelFaixa() {
   const rev = noelHoje() > NOEL.fimJanelas && !noelTeste, j = NOEL.jan;
-  const txt = rev ? `🎆 <b>Contagem pro Réveillon</b> · faltam ${String(noelDiasRest()).replace('.', ',')} dias úteis para fechar a meta. Bora acender a estrela!`
+  const txt = noelHoje() === NOEL.diaPremio && !noelTeste ? `🏆 <b>Dia da premiação do Larco Noel!</b> · Hoje a gente celebra quem mais abriu janelas e acumulou caixinhas. Parabéns a todo o time, e Feliz Natal! 🎄`
+    : rev ? `🎆 <b>Contagem pro Réveillon</b> · faltam ${String(noelDiasRest()).replace('.', ',')} dias úteis para fechar a meta. Bora acender a estrela!`
     : j ? `🎁 <b>${esc(j.titulo)}</b> · ${esc(j.desafio)} <small>Vale até o fechamento de hoje.</small>`
     : '🎄 <b>Larco Noel</b> · hoje não tem janela. Bata a meta do dia e acenda a sua bola!';
   return `<div class="noel-faixa" id="noelFaixa"><span class="nf-t">${txt}</span><span class="nf-a">${j && !rev ? '<button type="button" class="nf-b sec" id="noelJan">Abrir janela</button>' : ''}<button type="button" class="nf-b" id="noelArv">🎄 Ver árvore</button></span></div>`;
