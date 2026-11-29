@@ -207,7 +207,7 @@ button.lnk{border:0;background:none;color:#d63b33;cursor:pointer;font:600 13px I
 .mf-top #mtMsg{flex-basis:100%}.mf-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .mf-tab{border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:8px 16px;font:700 15px Poppins,sans-serif;color:var(--g);cursor:pointer;display:flex;flex-direction:column;align-items:flex-start}.mf-tab small{font:500 12px Inter,sans-serif;color:var(--mut)}
 .mf-tab.on{border-color:var(--g);box-shadow:0 0 0 2px var(--g) inset}.mf-tab.ok{background:#effaf3;border-color:#3ab26d}.mf-tab.ok small{color:#178a49;font-weight:700}.mf-tab.meio small{color:#c25700;font-weight:700}
-.mf-fh{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.mf-fh h3{margin:0;font:700 18px Poppins,sans-serif;color:var(--g)}.mf-mp{display:flex;gap:8px;flex-wrap:wrap}.mf-mp span{background:#eef2ff;border-radius:999px;padding:4px 12px;font-size:13px}
+.mf-fh{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.mf-fh h3{margin:0;font:700 18px Poppins,sans-serif;color:var(--g)}.mf-mp{display:flex;gap:8px;flex-wrap:wrap}.mf-mp{align-items:center}.mf-mp small{color:var(--mut);font-size:12.5px}.mf-mp label{display:flex;align-items:center;gap:6px;background:#eef2ff;border-radius:999px;padding:3px 4px 3px 12px;font-size:13px}.mf-mfil{width:92px;border:1.5px solid var(--line);border-radius:999px;padding:5px 10px;font:700 14px Inter,sans-serif;text-align:right;background:#fff}.mf-mfil:focus{border-color:var(--or);outline:none}
 .mf-t{width:100%}.mf-t td small{display:block;color:var(--mut);font-size:11.5px}.mf-t td,.mf-t th{white-space:nowrap}.mf-t tr.ba td{background:#fbf7ee}.mf-t tfoot td{border-top:2px solid var(--line);font-weight:600}
 .mf-v{width:120px;border:1.5px solid var(--line);border-radius:9px;padding:7px 9px;font:700 15px Inter,sans-serif;text-align:right}.mf-v:focus{border-color:var(--or);outline:none}.mf-v::placeholder{color:#c3c8d8;font-weight:500}
 th.mf-in,td.mf-in{background:#fff8ef}
@@ -1970,14 +1970,14 @@ function mfRender() {
   const nCols = MT_COL.filter(p => F.metaP[p] > 0);
   $('#mtBody').innerHTML = `<main class="eq ped mf">
     <section class="card mf-top"><div><h2>Metas de ${mesNome}</h2>
-      <p class="sub">Escolha a filial, distribua a meta da Matriz entre as carteiras e a Bahia / COF, e feche a filial. O CRM reparte o total de cada um entre os produtos pela mistura de vendas dele, fechando a meta de cada produto, e calcula a cota por dia (${MF.dias} dias de venda).</p></div>
+      <p class="sub">Escolha a filial, preencha a meta dela por produto, distribua entre as carteiras e a Bahia / COF, e feche a filial. O CRM reparte o total de cada um entre os produtos pela mistura de vendas dele, fechando a meta de cada produto, e calcula a cota por dia (${MF.dias} dias de venda).</p></div>
       <div class="mf-res"><div><small>Filiais fechadas</small><b>${fechadas} de ${R.fils.length}</b></div><div><small>Distribuído</small><b>${nf(R.dist)} de ${nf(R.metaT)} m³</b></div>
       <button class="btn" id="mfGravar" ${fechadas === R.fils.length ? '' : 'disabled title="Feche todas as filiais para gravar"'}>Gravar metas de ${mesNome.split(' ')[0]}</button></div>
       <div id="mtMsg"></div></section>
     <div class="mf-tabs">${R.fils.map(x => `<button class="mf-tab ${x.f === F.f ? 'on' : ''} ${ok(x) ? 'ok' : x.dist > 0 ? 'meio' : ''}" data-mf="${x.f}">${x.nome}<small>${ok(x) ? '✓ fechada' : x.dist > 0 ? `faltam ${nf(x.falta)}` : `${nf(x.metaT)} m³`}</small></button>`).join('')}</div>
     <section class="card mf-fil">
-      <div class="mf-fh"><h3>${F.nome} · meta da Matriz ${nf(F.metaT)} m³</h3>
-        <div class="mf-mp">${nCols.map(p => `<span>${MT_NOMEP[p]} <b>${nf(F.metaP[p])}</b></span>`).join('')}</div></div>
+      <div class="mf-fh"><h3>${F.nome} · meta ${nf(F.metaT)} m³</h3>
+        <div class="mf-mp"><small>Meta da filial (m³):</small>${MT_COL.map(p => `<label>${MT_NOMEP[p]}<input class="mf-mfil" inputmode="numeric" data-p="${p}" value="${F.metaP[p] ? nf(F.metaP[p]) : ''}" placeholder="0"></label>`).join('')}</div></div>
       <div class="scroll"><table class="ptab mf-t"><thead><tr><th>Carteira</th><th class="r" title="Média de set, out e nov (nov projetado) nesta filial">Média 3 meses</th><th class="r">% da filial</th>
         <th class="r mf-in">Meta ${mesNome.split(' ')[0]} (m³)</th><th class="r">vs média</th>${nCols.map(p => `<th class="r">${MT_NOMEP[p]}</th>`).join('')}<th class="r" title="Total por dia de venda">Cota/dia</th></tr></thead><tbody>
         ${F.linhas.map(l => `<tr class="${l.c === MF_BA ? 'ba' : ''}"><td><b>${l.c === MF_BA ? 'Bahia / COF' : esc(l.c)}</b><small>${esc(l.nome)}</small></td>
@@ -1996,6 +1996,15 @@ function mfRender() {
       ${Object.values(R.porCart).sort((a,b) => (a.c === MF_BA) - (b.c === MF_BA) || a.c.localeCompare(b.c)).map(o => `<tr class="${o.c === MF_BA ? 'ba' : ''}"><td><b>${o.c === MF_BA ? 'Bahia / COF' : esc(o.c)}</b><small>${esc(o.c === MF_BA ? '' : o.nome)}</small></td><td class="r"><b>${nf(o.total)}</b></td>
         <td><small>${Object.entries(o.fil).map(([f,v]) => `${MT_NOMEF[f]} ${nf(v)}`).join(' · ')}</small></td>${MT_COL.map(p => `<td class="r">${o.p[p] > 0.5 ? nf(o.p[p]) : '–'}</td>`).join('')}<td class="r">${nf(o.total / MF.dias, 1)}</td></tr>`).join('') || `<tr><td colspan="8" class="sub">Ainda não há metas distribuídas.</td></tr>`}
       </tbody></table></div></section></main>`;
+  $('#mtBody').querySelectorAll('.mf-mfil').forEach(i => {
+    i.addEventListener('input', () => { const d = i.value.replace(/\D/g,''); i.value = d ? Number(d).toLocaleString('pt-BR') : ''; });
+    i.addEventListener('keydown', e => { if (e.key === 'Enter') i.blur(); });
+    i.addEventListener('change', async () => { const v = +(i.value.replace(/\D/g,'') || 0), p = i.dataset.p, f = MF.fil;
+      i.disabled = true;
+      try { await rpc('gravar_meta_filial', {p_mes: MTA.mes, p_filial: f, p_coluna: p, p_m3: v});
+        const L = MTA.D.meta_filial = (MTA.D.meta_filial || []).filter(r => !(r.fil === f && r.col === p)); if (v > 0) L.push({fil: f, col: p, m3: v});
+        toast(`Meta de ${MT_NOMEF[f]} · ${MT_NOMEP[p]}: ${nf(v)} m³`); const y = window.scrollY; mfRender(); window.scrollTo(0, y);
+      } catch(e) { toast('Não consegui salvar a meta da filial: ' + (e.message || e)); i.disabled = false; } }); });
   $('#mtBody').querySelectorAll('[data-mf]').forEach(b => b.onclick = () => { MF.fil = b.dataset.mf; mfRender(); });
   $('#mtBody').querySelectorAll('.mf-v').forEach(i => {
     i.addEventListener('input', () => { const d = i.value.replace(/\D/g,''); i.value = d ? Number(d).toLocaleString('pt-BR') : ''; });
