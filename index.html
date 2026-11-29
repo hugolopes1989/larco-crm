@@ -211,7 +211,7 @@ button.lnk{border:0;background:none;color:#d63b33;cursor:pointer;font:600 13px I
 .mf-t{width:100%}.mf-t td small{display:block;color:var(--mut);font-size:11.5px}.mf-t td,.mf-t th{white-space:nowrap}.mf-t tr.ba td{background:#fbf7ee}.mf-t tfoot td{border-top:2px solid var(--line);font-weight:600}
 .mf-v{width:120px;border:1.5px solid var(--line);border-radius:9px;padding:7px 9px;font:700 15px Inter,sans-serif;text-align:right}.mf-v:focus{border-color:var(--or);outline:none}.mf-v::placeholder{color:#c3c8d8;font-weight:500}
 th.mf-in,td.mf-in{background:#fff8ef}
-.mf-fim{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;padding:10px 14px;border-radius:12px;background:#fff4e5;color:#7a4a00}.mf-fim .sp{flex:1}.mf-fim.ok{background:#effaf3;color:#146c3b}.mf-fim.neg{background:#fff1ef;color:#8a1d17}
+.mf-ant{display:inline-block;margin-left:10px;font:500 13px Inter,sans-serif;color:var(--mut)}.mf-fim{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;padding:10px 14px;border-radius:12px;background:#fff4e5;color:#7a4a00}.mf-fim .sp{flex:1}.mf-fim.ok{background:#effaf3;color:#146c3b}.mf-fim.neg{background:#fff1ef;color:#8a1d17}
 .vt-res{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 10px}.vt-res>div{background:#f5f7fd;border-radius:10px;padding:8px 12px;min-width:110px}.vt-res small{display:block;color:var(--mut);font-size:12px}.vt-res b{font:700 18px Poppins,sans-serif}.vt-res b.neg{color:#d63b33}.modal .plist td:nth-child(3){white-space:nowrap}
 .vt-cart{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.vt-cart span{background:#eef2ff;border-radius:999px;padding:3px 10px;font-size:13px}
 .pcard .pt{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:6px 0;border-top:1px solid #eef1f7}.pcard .pt small{color:var(--mut)}
@@ -1930,6 +1930,13 @@ function mfCalc(D, P) {
   (D.mensal||[]).forEach(r => { if (r.cart === '(sem carteira)' && temOutras) return; add(cart.has(r.cart) ? r.cart : MF_BA, r.fil, r.col, r.mes, +r.m3||0); });
   (D.outras||[]).forEach(r => add(MF_BA, r.fil, r.col, r.mes, +r.m3||0));
   Object.values(H).forEach(x => x.base = (x.S + x.O + x.N * fNov) / 3);
+  // meta do mês anterior: gravada por carteira (total); quem atende em mais de uma filial tem a meta repartida pelo que vendeu em cada uma no mês
+  const MANT = {}; (D.metas_ant||[]).forEach(r => MANT[r.cart] = +r.meta_m3);
+  const vendAnt = {}; Object.values(H).forEach(x => { const o = vendAnt[x.c] || (vendAnt[x.c] = {}); o[x.f] = (o[x.f]||0) + (x.N || x.base); });
+  const metaAnt = (c, f) => { if (MANT[c] == null) return null; const o = vendAnt[c] || {}; const t = Object.values(o).reduce((a,v) => a + v, 0);
+    return t > 0 ? MANT[c] * (o[f]||0) / t : null; };
+  const nFils = c => Object.values(vendAnt[c] || {}).filter(v => v > 0.05).length;
+  const MFA = {}; (D.meta_filial_ant||[]).forEach(r => MFA[r.fil] = (MFA[r.fil]||0) + +r.m3);
   const fils = MT_FIL.map(f => {
     const metaP = {}; MT_COL.forEach(p => metaP[p] = META[f+'|'+p] || 0); const metaT = MT_COL.reduce((s,p) => s + metaP[p], 0);
     const hs = Object.values(H).filter(x => x.f === f && metaP[x.p] > 0);
@@ -1941,7 +1948,7 @@ function mfCalc(D, P) {
     Object.keys(v).forEach(c => { if (!quem.includes(c) && v[c] != null) quem.push(c); });
     const linhas = quem.map(c => { const mix = {}; MT_COL.forEach(p => { const h = H[c+'|'+f+'|'+p]; mix[p] = h ? h.base : 0; });
       const base = MT_COL.reduce((s,p) => s + mix[p], 0);
-      return {c, nome: c === MF_BA ? 'Bahia / COF (fora das carteiras)' : (NOME[c]||''), base, mix, total: v[c] != null && v[c] !== '' ? +v[c] : null, p:{}}; })
+      return {c, nome: c === MF_BA ? 'Bahia / COF (fora das carteiras)' : (NOME[c]||''), base, mix, ant: c === MF_BA ? null : metaAnt(c, f), rateio: nFils(c) > 1, total: v[c] != null && v[c] !== '' ? +v[c] : null, p:{}}; })
       .sort((a,b) => (a.c === MF_BA) - (b.c === MF_BA) || b.base - a.base);
     // reparte cada total entre os produtos: mistura da carteira, depois ajusta para cada produto fechar a meta da Matriz (RAS)
     const ativ = linhas.filter(l => l.total > 0); const dist = ativ.reduce((s,l) => s + l.total, 0);
@@ -1955,12 +1962,14 @@ function mfCalc(D, P) {
     }
     linhas.filter(l => !(l.total > 0)).forEach(l => MT_COL.forEach(p => l.p[p] = 0));
     const somaP = {}; MT_COL.forEach(p => somaP[p] = ativ.reduce((a,l) => a + l.p[p], 0));
-    return {f, nome: MT_NOMEF[f], metaP, metaT, totF, linhas, dist, falta: metaT - dist, somaP};
+    const antT = linhas.reduce((a,l) => a + (l.ant || 0), 0);
+    return {f, nome: MT_NOMEF[f], metaP, metaT, totF, linhas, dist, falta: metaT - dist, somaP, antT, antFil: MFA[f] || null};
   });
   const porCart = {}; fils.forEach(F => F.linhas.forEach(l => { if (!(l.total > 0)) return; const o = porCart[l.c] || (porCart[l.c] = {c:l.c, nome:l.nome, total:0, fil:{}, p:{GAS:0,ETA:0,S10:0,S500:0}});
     o.total += l.total; o.fil[F.f] = l.total; MT_COL.forEach(p => o.p[p] += l.p[p]); }));
   const metaT = fils.reduce((s,F) => s + F.metaT, 0), dist = fils.reduce((s,F) => s + F.dist, 0);
-  return {fils, porCart, metaT, dist};
+  Object.values(porCart).forEach(o => o.ant = MANT[o.c] != null ? MANT[o.c] : null);
+  return {fils, porCart, metaT, dist, nomeAnt: new Date(y, m - 2, 1).toLocaleDateString('pt-BR', {month:'short'}).replace('.','')};
 }
 function mfRender() {
   const R = MF.R = mfCalc(MTA.D, MF.P); const F = R.fils.find(x => x.f === MF.fil) || R.fils[0]; MF.fil = F.f;
@@ -1976,25 +1985,26 @@ function mfRender() {
       <div id="mtMsg"></div></section>
     <div class="mf-tabs">${R.fils.map(x => `<button class="mf-tab ${x.f === F.f ? 'on' : ''} ${ok(x) ? 'ok' : x.dist > 0 ? 'meio' : ''}" data-mf="${x.f}">${x.nome}<small>${ok(x) ? '✓ fechada' : x.dist > 0 ? `faltam ${nf(x.falta)}` : `${nf(x.metaT)} m³`}</small></button>`).join('')}</div>
     <section class="card mf-fil">
-      <div class="mf-fh"><h3>${F.nome} · meta ${nf(F.metaT)} m³</h3>
+      <div class="mf-fh"><h3>${F.nome} · meta ${nf(F.metaT)} m³${F.antFil ? `<small class="mf-ant">${R.nomeAnt}: ${nf(F.antFil)} m³ (${mtPctTxt(mtPct(F.metaT, F.antFil))})</small>` : ''}</h3>
         <div class="mf-mp"><small>Meta da filial (m³):</small>${MT_COL.map(p => `<label>${MT_NOMEP[p]}<input class="mf-mfil" inputmode="numeric" data-p="${p}" value="${F.metaP[p] ? nf(F.metaP[p]) : ''}" placeholder="0"></label>`).join('')}</div></div>
-      <div class="scroll"><table class="ptab mf-t"><thead><tr><th>Carteira</th><th class="r" title="Média de set, out e nov (nov projetado) nesta filial">Média 3 meses</th><th class="r">% da filial</th>
-        <th class="r mf-in">Meta ${mesNome.split(' ')[0]} (m³)</th><th class="r">vs média</th>${nCols.map(p => `<th class="r">${MT_NOMEP[p]}</th>`).join('')}<th class="r" title="Total por dia de venda">Cota/dia</th></tr></thead><tbody>
+      <div class="scroll"><table class="ptab mf-t"><thead><tr><th>Carteira</th><th class="r" title="Média de set, out e nov (nov projetado) nesta filial">Média 3 meses</th><th class="r">% da filial</th><th class="r" title="Meta gravada no mês anterior. Carteira que atende em mais de uma filial: repartida pelo que vendeu em cada filial no mês (marcada com *)">Meta ${R.nomeAnt}</th>
+        <th class="r mf-in">Meta ${mesNome.split(' ')[0]} (m³)</th><th class="r">vs ${R.nomeAnt}</th><th class="r">vs média</th>${nCols.map(p => `<th class="r">${MT_NOMEP[p]}</th>`).join('')}<th class="r" title="Total por dia de venda">Cota/dia</th></tr></thead><tbody>
         ${F.linhas.map(l => `<tr class="${l.c === MF_BA ? 'ba' : ''}"><td><b>${l.c === MF_BA ? 'Bahia / COF' : esc(l.c)}</b><small>${esc(l.nome)}</small></td>
           <td class="r">${nf(l.base)}</td><td class="r mut">${F.totF ? nf(100 * l.base / F.totF, 1) + '%' : '–'}</td>
+          <td class="r">${l.ant != null ? nf(l.ant) + (l.rateio ? '<sup class="mut">*</sup>' : '') : '–'}</td>
           <td class="r mf-in"><input class="mf-v" inputmode="numeric" data-c="${esc(l.c)}" value="${l.total != null ? nf(l.total) : ''}" placeholder="${nf(F.totF ? F.metaT * l.base / F.totF : 0)}"></td>
-          <td class="r">${l.total > 0 && l.base > 0 ? mtPctTxt(mtPct(l.total, l.base)) : '–'}</td>
+          <td class="r">${l.total > 0 && l.ant > 0 ? mtPctTxt(mtPct(l.total, l.ant)) : '–'}</td><td class="r">${l.total > 0 && l.base > 0 ? mtPctTxt(mtPct(l.total, l.base)) : '–'}</td>
           ${nCols.map(p => `<td class="r">${l.total > 0 ? nf(l.p[p]) : '–'}</td>`).join('')}<td class="r"><b>${l.total > 0 ? nf(cotaDia(l.total), 1) : '–'}</b></td></tr>`).join('')}
-      </tbody><tfoot><tr><td><b>Distribuído</b></td><td class="r">${nf(F.totF)}</td><td></td><td class="r"><b>${nf(F.dist)}</b></td><td></td>
+      </tbody><tfoot><tr><td><b>Distribuído</b></td><td class="r">${nf(F.totF)}</td><td></td><td class="r">${F.antT ? nf(F.antT) : '–'}</td><td class="r"><b>${nf(F.dist)}</b></td><td></td><td></td>
         ${nCols.map(p => `<td class="r">${nf(F.somaP[p])}<br><small class="mut">de ${nf(F.metaP[p])}</small></td>`).join('')}<td class="r">${nf(cotaDia(F.dist),1)}</td></tr></tfoot></table></div>
       <div class="mf-fim ${ok(F) ? 'ok' : F.falta < 0 ? 'neg' : ''}">${ok(F) ? `✓ ${F.nome} fechada: ${nf(F.metaT)} m³ distribuídos.` : F.falta > 0 ? `Faltam <b>${nf(F.falta)} m³</b> para fechar ${F.nome}.` : `Passou <b>${nf(-F.falta)} m³</b> da meta de ${F.nome}. Tire de alguém.`}
         <span class="sp"></span>${F.falta > 0.5 ? `<button class="btn sm sec" id="mfResto">Dar o que falta para a Bahia / COF</button>` : ''}<button class="btn sm sec" id="mfHist">Preencher os vazios pela média</button><button class="btn sm sec" id="mfZera">Limpar filial</button></div>
-      <p class="sub">O número cinza em cada campo é quanto a carteira teria com a mesma fatia que tem na média dos últimos 3 meses. "Preencher os vazios" reparte o que falta entre os campos em branco, nessa proporção. Carteiras com menos de 5 m³/mês na filial ficam de fora.</p>
+      <p class="sub">O número cinza em cada campo é quanto a carteira teria com a mesma fatia que tem na média dos últimos 3 meses. "Preencher os vazios" reparte o que falta entre os campos em branco, nessa proporção. Carteiras com menos de 5 m³/mês na filial ficam de fora. * meta do mês anterior repartida entre as filiais pelo que a carteira vendeu em cada uma (a meta foi gravada pelo total da carteira).</p>
     </section>
     <section class="card"><h3>Meta de cada carteira (soma das filiais)</h3>
-      <div class="scroll"><table class="ptab mf-t"><thead><tr><th>Carteira</th><th class="r">Meta</th><th>Por filial</th>${MT_COL.map(p => `<th class="r">${MT_NOMEP[p]}</th>`).join('')}<th class="r">Cota/dia</th></tr></thead><tbody>
-      ${Object.values(R.porCart).sort((a,b) => (a.c === MF_BA) - (b.c === MF_BA) || a.c.localeCompare(b.c)).map(o => `<tr class="${o.c === MF_BA ? 'ba' : ''}"><td><b>${o.c === MF_BA ? 'Bahia / COF' : esc(o.c)}</b><small>${esc(o.c === MF_BA ? '' : o.nome)}</small></td><td class="r"><b>${nf(o.total)}</b></td>
-        <td><small>${Object.entries(o.fil).map(([f,v]) => `${MT_NOMEF[f]} ${nf(v)}`).join(' · ')}</small></td>${MT_COL.map(p => `<td class="r">${o.p[p] > 0.5 ? nf(o.p[p]) : '–'}</td>`).join('')}<td class="r">${nf(o.total / MF.dias, 1)}</td></tr>`).join('') || `<tr><td colspan="8" class="sub">Ainda não há metas distribuídas.</td></tr>`}
+      <div class="scroll"><table class="ptab mf-t"><thead><tr><th>Carteira</th><th class="r">Meta ${R.nomeAnt}</th><th class="r">Meta</th><th class="r">vs ${R.nomeAnt}</th><th>Por filial</th>${MT_COL.map(p => `<th class="r">${MT_NOMEP[p]}</th>`).join('')}<th class="r">Cota/dia</th></tr></thead><tbody>
+      ${Object.values(R.porCart).sort((a,b) => (a.c === MF_BA) - (b.c === MF_BA) || a.c.localeCompare(b.c)).map(o => `<tr class="${o.c === MF_BA ? 'ba' : ''}"><td><b>${o.c === MF_BA ? 'Bahia / COF' : esc(o.c)}</b><small>${esc(o.c === MF_BA ? '' : o.nome)}</small></td><td class="r">${o.ant != null ? nf(o.ant) : '–'}</td><td class="r"><b>${nf(o.total)}</b></td><td class="r">${o.ant > 0 ? mtPctTxt(mtPct(o.total, o.ant)) : '–'}</td>
+        <td><small>${Object.entries(o.fil).map(([f,v]) => `${MT_NOMEF[f]} ${nf(v)}`).join(' · ')}</small></td>${MT_COL.map(p => `<td class="r">${o.p[p] > 0.5 ? nf(o.p[p]) : '–'}</td>`).join('')}<td class="r">${nf(o.total / MF.dias, 1)}</td></tr>`).join('') || `<tr><td colspan="10" class="sub">Ainda não há metas distribuídas.</td></tr>`}
       </tbody></table></div></section></main>`;
   $('#mtBody').querySelectorAll('.mf-mfil').forEach(i => {
     i.addEventListener('input', () => { const d = i.value.replace(/\D/g,''); i.value = d ? Number(d).toLocaleString('pt-BR') : ''; });
