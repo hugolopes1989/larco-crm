@@ -201,6 +201,17 @@ main.est{max-width:1200px}.est .card{background:#fff;border:1px solid var(--line
 .est-movs h3{margin:0 0 8px;font:700 16px Poppins,sans-serif;color:var(--g)}.est-movs .ent{color:#178a49}.est-movs .sai{color:#c0392b}.est-movs .aju{color:#8a5a00}.est-nota{margin:10px 2px 30px}
 button.lnk{border:0;background:none;color:#d63b33;cursor:pointer;font:600 13px Inter,sans-serif}
 .rk-who small.rk-pt{white-space:normal;overflow:visible;font-size:10.5px;line-height:1.25;color:#8a93b5}
+.mf .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-bottom:14px;box-shadow:0 4px 14px rgba(20,28,70,.05)}
+.mf-top{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start}.mf-top h2{margin:0;font:800 22px Poppins,sans-serif;color:var(--g)}.mf-top>div:first-child{flex:1 1 420px}
+.mf-res{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.mf-res>div{background:#f5f7fd;border-radius:12px;padding:8px 14px}.mf-res small{display:block;font-size:12px;color:var(--mut)}.mf-res b{font:700 17px Poppins,sans-serif;color:var(--g)}
+.mf-top #mtMsg{flex-basis:100%}.mf-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.mf-tab{border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:8px 16px;font:700 15px Poppins,sans-serif;color:var(--g);cursor:pointer;display:flex;flex-direction:column;align-items:flex-start}.mf-tab small{font:500 12px Inter,sans-serif;color:var(--mut)}
+.mf-tab.on{border-color:var(--g);box-shadow:0 0 0 2px var(--g) inset}.mf-tab.ok{background:#effaf3;border-color:#3ab26d}.mf-tab.ok small{color:#178a49;font-weight:700}.mf-tab.meio small{color:#c25700;font-weight:700}
+.mf-fh{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.mf-fh h3{margin:0;font:700 18px Poppins,sans-serif;color:var(--g)}.mf-mp{display:flex;gap:8px;flex-wrap:wrap}.mf-mp span{background:#eef2ff;border-radius:999px;padding:4px 12px;font-size:13px}
+.mf-t{width:100%}.mf-t td small{display:block;color:var(--mut);font-size:11.5px}.mf-t td,.mf-t th{white-space:nowrap}.mf-t tr.ba td{background:#fbf7ee}.mf-t tfoot td{border-top:2px solid var(--line);font-weight:600}
+.mf-v{width:120px;border:1.5px solid var(--line);border-radius:9px;padding:7px 9px;font:700 15px Inter,sans-serif;text-align:right}.mf-v:focus{border-color:var(--or);outline:none}.mf-v::placeholder{color:#c3c8d8;font-weight:500}
+th.mf-in,td.mf-in{background:#fff8ef}
+.mf-fim{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;padding:10px 14px;border-radius:12px;background:#fff4e5;color:#7a4a00}.mf-fim .sp{flex:1}.mf-fim.ok{background:#effaf3;color:#146c3b}.mf-fim.neg{background:#fff1ef;color:#8a1d17}
 .vt-res{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 10px}.vt-res>div{background:#f5f7fd;border-radius:10px;padding:8px 12px;min-width:110px}.vt-res small{display:block;color:var(--mut);font-size:12px}.vt-res b{font:700 18px Poppins,sans-serif}.vt-res b.neg{color:#d63b33}.modal .plist td:nth-child(3){white-space:nowrap}
 .vt-cart{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.vt-cart span{background:#eef2ff;border-radius:999px;padding:3px 10px;font-size:13px}
 .pcard .pt{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:6px 0;border-top:1px solid #eef1f7}.pcard .pt small{color:var(--mut)}
@@ -1900,6 +1911,123 @@ async function carregarRFEquipe() {
   box.querySelectorAll('.rk-r').forEach(b => b.onclick = async () => { S.cart = b.dataset.c; S.tab = 'hoje'; await abrir(); });
 }
 
+/* ---------- METAS POR FILIAL (Hugo distribui o total; o CRM reparte entre produtos) ---------- */
+const MF = {D:null, P:null, R:null, fil:'16', dias:24};
+const MF_BA = 'BA';
+function mfSalvar() { try { localStorage.setItem('larco_mt_fil_' + MTA.mes, JSON.stringify(MF.P)); } catch(e) {} }
+function mfCalc(D, P) {
+  const mes = D.mes; const y = +mes.slice(0,4), m = +mes.slice(5,7);
+  const ym = k => { const d = new Date(y, m - 1 - k, 1); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0'); };
+  const mN = ym(1), mO = ym(2), mS = ym(3);
+  const ud = new Date(D.ultimo_dia + 'T12:00:00'); const diasMesAnt = new Date(y, m - 1, 0).getDate();
+  const fNov = (ud.getMonth()+1 === (m === 1 ? 12 : m - 1)) ? diasMesAnt / ud.getDate() : 1;
+  const META = {}; (D.meta_filial||[]).forEach(r => META[r.fil+'|'+r.col] = +r.m3);
+  const cart = new Set((D.carteiras||[]).map(c => c.codigo)); const NOME = {}; (D.carteiras||[]).forEach(c => NOME[c.codigo] = c.consultor_nome);
+  // histórico: média set/out/nov (nov projetado) por carteira × filial × produto; tudo que não é carteira nossa vira Bahia / COF
+  const H = {}; const add = (c, f, p, mes, v) => { if (!MT_FIL.includes(f) || !MT_COL.includes(p)) return; const k = c+'|'+f+'|'+p; const x = H[k] || (H[k] = {c, f, p, S:0, O:0, N:0});
+    if (mes === mS) x.S += v; else if (mes === mO) x.O += v; else if (mes === mN) x.N += v; };
+  const temOutras = (D.outras||[]).length > 0;
+  (D.mensal||[]).forEach(r => { if (r.cart === '(sem carteira)' && temOutras) return; add(cart.has(r.cart) ? r.cart : MF_BA, r.fil, r.col, r.mes, +r.m3||0); });
+  (D.outras||[]).forEach(r => add(MF_BA, r.fil, r.col, r.mes, +r.m3||0));
+  Object.values(H).forEach(x => x.base = (x.S + x.O + x.N * fNov) / 3);
+  const fils = MT_FIL.map(f => {
+    const metaP = {}; MT_COL.forEach(p => metaP[p] = META[f+'|'+p] || 0); const metaT = MT_COL.reduce((s,p) => s + metaP[p], 0);
+    const hs = Object.values(H).filter(x => x.f === f && metaP[x.p] > 0);
+    const mixF = {}; hs.forEach(x => mixF[x.p] = (mixF[x.p]||0) + x.base); const totF = Object.values(mixF).reduce((s,v) => s + v, 0);
+    const bc = {}; hs.forEach(x => bc[x.c] = (bc[x.c]||0) + x.base);
+    const quem = Object.keys(bc).filter(c => bc[c] >= 5 || c === MF_BA); // menos de 5 m³/mês na filial: fica de fora (vai para quem você escolher)
+    if (!quem.includes(MF_BA)) quem.push(MF_BA);
+    const v = (P.v || {})[f] || {};
+    Object.keys(v).forEach(c => { if (!quem.includes(c) && v[c] != null) quem.push(c); });
+    const linhas = quem.map(c => { const mix = {}; MT_COL.forEach(p => { const h = H[c+'|'+f+'|'+p]; mix[p] = h ? h.base : 0; });
+      const base = MT_COL.reduce((s,p) => s + mix[p], 0);
+      return {c, nome: c === MF_BA ? 'Bahia / COF (fora das carteiras)' : (NOME[c]||''), base, mix, total: v[c] != null && v[c] !== '' ? +v[c] : null, p:{}}; })
+      .sort((a,b) => (a.c === MF_BA) - (b.c === MF_BA) || b.base - a.base);
+    // reparte cada total entre os produtos: mistura da carteira, depois ajusta para cada produto fechar a meta da Matriz (RAS)
+    const ativ = linhas.filter(l => l.total > 0); const dist = ativ.reduce((s,l) => s + l.total, 0);
+    ativ.forEach(l => { const pesos = {}; MT_COL.forEach(p => { if (!metaP[p]) { pesos[p] = 0; return; }
+        const own = l.base > 0 ? l.mix[p] / l.base : 0, fm = totF > 0 ? (mixF[p]||0) / totF : metaP[p] / metaT; pesos[p] = 0.9 * own + 0.1 * fm; });
+      const sp = MT_COL.reduce((s,p) => s + pesos[p], 0) || 1; MT_COL.forEach(p => l.p[p] = l.total * pesos[p] / sp); });
+    const k = metaT > 0 ? dist / metaT : 0;
+    for (let it = 0; it < 200 && ativ.length; it++) {
+      MT_COL.forEach(p => { const alvo = metaP[p] * k; const s = ativ.reduce((a,l) => a + l.p[p], 0); if (alvo > 0 && s > 0) ativ.forEach(l => l.p[p] *= alvo / s); });
+      ativ.forEach(l => { const s = MT_COL.reduce((a,p) => a + l.p[p], 0); if (s > 0) MT_COL.forEach(p => l.p[p] *= l.total / s); });
+    }
+    linhas.filter(l => !(l.total > 0)).forEach(l => MT_COL.forEach(p => l.p[p] = 0));
+    const somaP = {}; MT_COL.forEach(p => somaP[p] = ativ.reduce((a,l) => a + l.p[p], 0));
+    return {f, nome: MT_NOMEF[f], metaP, metaT, totF, linhas, dist, falta: metaT - dist, somaP};
+  });
+  const porCart = {}; fils.forEach(F => F.linhas.forEach(l => { if (!(l.total > 0)) return; const o = porCart[l.c] || (porCart[l.c] = {c:l.c, nome:l.nome, total:0, fil:{}, p:{GAS:0,ETA:0,S10:0,S500:0}});
+    o.total += l.total; o.fil[F.f] = l.total; MT_COL.forEach(p => o.p[p] += l.p[p]); }));
+  const metaT = fils.reduce((s,F) => s + F.metaT, 0), dist = fils.reduce((s,F) => s + F.dist, 0);
+  return {fils, porCart, metaT, dist};
+}
+function mfRender() {
+  const R = MF.R = mfCalc(MTA.D, MF.P); const F = R.fils.find(x => x.f === MF.fil) || R.fils[0]; MF.fil = F.f;
+  const mesNome = new Date(MTA.mes + 'T12:00:00').toLocaleDateString('pt-BR', {month:'long', year:'numeric'});
+  const ok = x => Math.abs(x.falta) < 0.5; const fechadas = R.fils.filter(ok).length;
+  const cotaDia = v => v / MF.dias;
+  const nCols = MT_COL.filter(p => F.metaP[p] > 0);
+  $('#mtBody').innerHTML = `<main class="eq ped mf">
+    <section class="card mf-top"><div><h2>Metas de ${mesNome}</h2>
+      <p class="sub">Escolha a filial, distribua a meta da Matriz entre as carteiras e a Bahia / COF, e feche a filial. O CRM reparte o total de cada um entre os produtos pela mistura de vendas dele, fechando a meta de cada produto, e calcula a cota por dia (${MF.dias} dias de venda).</p></div>
+      <div class="mf-res"><div><small>Filiais fechadas</small><b>${fechadas} de ${R.fils.length}</b></div><div><small>Distribuído</small><b>${nf(R.dist)} de ${nf(R.metaT)} m³</b></div>
+      <button class="btn" id="mfGravar" ${fechadas === R.fils.length ? '' : 'disabled title="Feche todas as filiais para gravar"'}>Gravar metas de ${mesNome.split(' ')[0]}</button></div>
+      <div id="mtMsg"></div></section>
+    <div class="mf-tabs">${R.fils.map(x => `<button class="mf-tab ${x.f === F.f ? 'on' : ''} ${ok(x) ? 'ok' : x.dist > 0 ? 'meio' : ''}" data-mf="${x.f}">${x.nome}<small>${ok(x) ? '✓ fechada' : x.dist > 0 ? `faltam ${nf(x.falta)}` : `${nf(x.metaT)} m³`}</small></button>`).join('')}</div>
+    <section class="card mf-fil">
+      <div class="mf-fh"><h3>${F.nome} · meta da Matriz ${nf(F.metaT)} m³</h3>
+        <div class="mf-mp">${nCols.map(p => `<span>${MT_NOMEP[p]} <b>${nf(F.metaP[p])}</b></span>`).join('')}</div></div>
+      <div class="scroll"><table class="ptab mf-t"><thead><tr><th>Carteira</th><th class="r" title="Média de set, out e nov (nov projetado) nesta filial">Média 3 meses</th><th class="r">% da filial</th>
+        <th class="r mf-in">Meta ${mesNome.split(' ')[0]} (m³)</th><th class="r">vs média</th>${nCols.map(p => `<th class="r">${MT_NOMEP[p]}</th>`).join('')}<th class="r" title="Total por dia de venda">Cota/dia</th></tr></thead><tbody>
+        ${F.linhas.map(l => `<tr class="${l.c === MF_BA ? 'ba' : ''}"><td><b>${l.c === MF_BA ? 'Bahia / COF' : esc(l.c)}</b><small>${esc(l.nome)}</small></td>
+          <td class="r">${nf(l.base)}</td><td class="r mut">${F.totF ? nf(100 * l.base / F.totF, 1) + '%' : '–'}</td>
+          <td class="r mf-in"><input class="mf-v" inputmode="numeric" data-c="${esc(l.c)}" value="${l.total != null ? nf(l.total) : ''}" placeholder="${nf(F.totF ? F.metaT * l.base / F.totF : 0)}"></td>
+          <td class="r">${l.total > 0 && l.base > 0 ? mtPctTxt(mtPct(l.total, l.base)) : '–'}</td>
+          ${nCols.map(p => `<td class="r">${l.total > 0 ? nf(l.p[p]) : '–'}</td>`).join('')}<td class="r"><b>${l.total > 0 ? nf(cotaDia(l.total), 1) : '–'}</b></td></tr>`).join('')}
+      </tbody><tfoot><tr><td><b>Distribuído</b></td><td class="r">${nf(F.totF)}</td><td></td><td class="r"><b>${nf(F.dist)}</b></td><td></td>
+        ${nCols.map(p => `<td class="r">${nf(F.somaP[p])}<br><small class="mut">de ${nf(F.metaP[p])}</small></td>`).join('')}<td class="r">${nf(cotaDia(F.dist),1)}</td></tr></tfoot></table></div>
+      <div class="mf-fim ${ok(F) ? 'ok' : F.falta < 0 ? 'neg' : ''}">${ok(F) ? `✓ ${F.nome} fechada: ${nf(F.metaT)} m³ distribuídos.` : F.falta > 0 ? `Faltam <b>${nf(F.falta)} m³</b> para fechar ${F.nome}.` : `Passou <b>${nf(-F.falta)} m³</b> da meta de ${F.nome}. Tire de alguém.`}
+        <span class="sp"></span>${F.falta > 0.5 ? `<button class="btn sm sec" id="mfResto">Dar o que falta para a Bahia / COF</button>` : ''}<button class="btn sm sec" id="mfHist">Preencher os vazios pela média</button><button class="btn sm sec" id="mfZera">Limpar filial</button></div>
+      <p class="sub">O número cinza em cada campo é quanto a carteira teria com a mesma fatia que tem na média dos últimos 3 meses. "Preencher os vazios" reparte o que falta entre os campos em branco, nessa proporção. Carteiras com menos de 5 m³/mês na filial ficam de fora.</p>
+    </section>
+    <section class="card"><h3>Meta de cada carteira (soma das filiais)</h3>
+      <div class="scroll"><table class="ptab mf-t"><thead><tr><th>Carteira</th><th class="r">Meta</th><th>Por filial</th>${MT_COL.map(p => `<th class="r">${MT_NOMEP[p]}</th>`).join('')}<th class="r">Cota/dia</th></tr></thead><tbody>
+      ${Object.values(R.porCart).sort((a,b) => (a.c === MF_BA) - (b.c === MF_BA) || a.c.localeCompare(b.c)).map(o => `<tr class="${o.c === MF_BA ? 'ba' : ''}"><td><b>${o.c === MF_BA ? 'Bahia / COF' : esc(o.c)}</b><small>${esc(o.c === MF_BA ? '' : o.nome)}</small></td><td class="r"><b>${nf(o.total)}</b></td>
+        <td><small>${Object.entries(o.fil).map(([f,v]) => `${MT_NOMEF[f]} ${nf(v)}`).join(' · ')}</small></td>${MT_COL.map(p => `<td class="r">${o.p[p] > 0.5 ? nf(o.p[p]) : '–'}</td>`).join('')}<td class="r">${nf(o.total / MF.dias, 1)}</td></tr>`).join('') || `<tr><td colspan="8" class="sub">Ainda não há metas distribuídas.</td></tr>`}
+      </tbody></table></div></section></main>`;
+  $('#mtBody').querySelectorAll('[data-mf]').forEach(b => b.onclick = () => { MF.fil = b.dataset.mf; mfRender(); });
+  $('#mtBody').querySelectorAll('.mf-v').forEach(i => {
+    i.addEventListener('input', () => { const d = i.value.replace(/\D/g,''); i.value = d ? Number(d).toLocaleString('pt-BR') : ''; });
+    i.addEventListener('change', () => { const d = i.value.replace(/\D/g,''); MF.P.v = MF.P.v || {}; MF.P.v[MF.fil] = MF.P.v[MF.fil] || {};
+      if (d === '') delete MF.P.v[MF.fil][i.dataset.c]; else MF.P.v[MF.fil][i.dataset.c] = +d; mfSalvar();
+      const y = window.scrollY; const nx = i.closest('tr').nextElementSibling; const nc = nx && nx.querySelector('.mf-v') ? nx.querySelector('.mf-v').dataset.c : null;
+      mfRender(); window.scrollTo(0, y); if (nc) { const el = $('#mtBody').querySelector(`.mf-v[data-c="${CSS.escape(nc)}"]`); if (el) el.focus(); } });
+    i.addEventListener('keydown', e => { if (e.key === 'Enter') i.blur(); }); });
+  const vf = () => { MF.P.v = MF.P.v || {}; return MF.P.v[MF.fil] = MF.P.v[MF.fil] || {}; };
+  if ($('#mfResto')) $('#mfResto').onclick = () => { const v = vf(); v[MF_BA] = Math.round((v[MF_BA]||0) + F.falta); mfSalvar(); mfRender(); };
+  $('#mfHist').onclick = () => { const v = vf(); const vaz = F.linhas.filter(l => v[l.c] == null);
+    if (!vaz.length) return toast('Todos os campos já estão preenchidos. Use "Limpar filial" para recomeçar.');
+    const ja = F.linhas.filter(l => v[l.c] != null).reduce((a,l) => a + v[l.c], 0); const resto = Math.max(0, F.metaT - ja);
+    const bv = vaz.reduce((a,l) => a + l.base, 0);
+    vaz.forEach(l => v[l.c] = bv ? Math.round(resto * l.base / bv) : 0);
+    const s = F.linhas.reduce((a,l) => a + (v[l.c]||0), 0); const ult = vaz[vaz.length - 1]; if (resto > 0) v[ult.c] = Math.max(0, v[ult.c] + F.metaT - s);
+    mfSalvar(); mfRender(); };
+  $('#mfZera').onclick = () => { if (!confirm(`Limpar tudo de ${F.nome}?`)) return; MF.P.v[MF.fil] = {}; mfSalvar(); mfRender(); };
+  $('#mfGravar').onclick = mfGravar;
+}
+async function mfGravar() {
+  const b = $('#mfGravar');
+  if (!b.dataset.conf) { b.dataset.conf = '1'; b.textContent = `Confirmar: substituir as metas de ${new Date(MTA.mes + 'T12:00:00').toLocaleDateString('pt-BR', {month:'long'})}`; b.classList.add('warn'); return; }
+  b.disabled = true; b.textContent = 'Gravando…';
+  const lin = []; MF.R.fils.forEach(F => F.linhas.forEach(l => { if (!(l.total > 0)) return; MT_COL.forEach(p => { if (l.p[p] > 0.05) lin.push({cart: l.c, fil: F.f, col: p, m3: Math.round(l.p[p] * 10) / 10}); }); }));
+  try {
+    const r = await rpc('gravar_metas_mes', {p_mes: MTA.mes, p_linhas: lin, p_criterio: JSON.stringify({modo:'filial', v: MF.P.v})});
+    $('#mtMsg').innerHTML = `<div class="mtok">✅ Metas gravadas: ${nf(r.carteiras)} carteiras, ${nf(r.total)} m³ da equipe${r.outras ? ` + Bahia / COF ${nf(r.outras)} m³` : ''}.</div>`;
+    b.textContent = 'Gravado ✓';
+  } catch(e) { $('#mtMsg').innerHTML = `<div class="mtal">Não consegui gravar: ${esc(e.message||e)}</div>`; b.disabled = false; delete b.dataset.conf; b.textContent = 'Tentar de novo'; }
+}
+
 async function telaMetas() {
   S.view = 'metas';
   MTA.mes = MTA.mes || mtProxMes();
@@ -1910,10 +2038,13 @@ async function telaMetas() {
   $('#bHome').onclick = irHome;
   try {
     MTA.D = await rpc('dados_meta', {p_mes: MTA.mes});
-    if (!MTA.P) { let sv = null; try { sv = JSON.parse(localStorage.getItem('larco_mt_tot1') || 'null'); } catch(e) {} MTA.P = Object.assign({}, MT_PAR0, sv || {}); MTA.P.metas = MTA.P.metas || {}; }
-    if ((MTA.D.metas_mes||[]).length) { MTA.P.metas = {}; MTA.D.metas_mes.forEach(r => MTA.P.metas[r.cart] = +r.meta_m3); MTA.gravadas = true;
-      try { const cr = JSON.parse(await rpc('criterio_meta', {p_mes: MTA.mes}) || 'null'); MTA.P.pf = (cr && cr.pf) || {}; MTA.P.off = (cr && cr.off) || {}; } catch(e) { MTA.P.pf = {}; MTA.P.off = {}; } }
-    mtRender();
+    const fimMes = iso(new Date(+MTA.mes.slice(0,4), +MTA.mes.slice(5,7), 0));
+    try { MF.dias = +(await rpc('dias_venda', {inicio: MTA.mes, fim: fimMes})) || 24; } catch(e) { MF.dias = 24; }
+    // começa do zero; volta o que foi gravado neste modo, ou o rascunho salvo neste computador
+    let cr = null; try { cr = JSON.parse(await rpc('criterio_meta', {p_mes: MTA.mes}) || 'null'); } catch(e) {}
+    let rasc = null; try { rasc = JSON.parse(localStorage.getItem('larco_mt_fil_' + MTA.mes) || 'null'); } catch(e) {}
+    MF.P = rasc && rasc.v ? rasc : (cr && cr.modo === 'filial' ? {v: cr.v || {}} : {v: {}});
+    mfRender();
   } catch(e) { $('#mtBody').innerHTML = `<main class="eq" style="margin-top:20px"><div class="empty">Não consegui carregar os dados: ${esc(e.message||e)}</div></main>`; }
 }
 function mtSalvarPar() { try { localStorage.setItem('larco_mt_tot1', JSON.stringify(MTA.P)); } catch(e) {} }
