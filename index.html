@@ -200,6 +200,7 @@ main.est{max-width:1200px}.est .card{background:#fff;border:1px solid var(--line
 .est-in{width:100%;font-size:24px}.est-lb{display:flex;flex-direction:column;gap:4px;margin-top:10px;font-weight:600;font-size:13px;color:var(--g)}
 .est-movs h3{margin:0 0 8px;font:700 16px Poppins,sans-serif;color:var(--g)}.est-movs .ent{color:#178a49}.est-movs .sai{color:#c0392b}.est-movs .aju{color:#8a5a00}.est-nota{margin:10px 2px 30px}
 button.lnk{border:0;background:none;color:#d63b33;cursor:pointer;font:600 13px Inter,sans-serif}
+.rk-who small.rk-pt{white-space:normal;overflow:visible;font-size:10.5px;line-height:1.25;color:#8a93b5}
 .vt-res{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 10px}.vt-res>div{background:#f5f7fd;border-radius:10px;padding:8px 12px;min-width:110px}.vt-res small{display:block;color:var(--mut);font-size:12px}.vt-res b{font:700 18px Poppins,sans-serif}.vt-res b.neg{color:#d63b33}.modal .plist td:nth-child(3){white-space:nowrap}
 .vt-cart{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.vt-cart span{background:#eef2ff;border-radius:999px;padding:3px 10px;font-size:13px}
 .pcard .pt{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:6px 0;border-top:1px solid #eef1f7}.pcard .pt small{color:var(--mut)}
@@ -1844,10 +1845,26 @@ async function carregarRF() {
     box.querySelectorAll('.rf-c[data-id]').forEach(b => b.onclick = () => abrirFicha(+b.dataset.id));
   } catch(e) { box.innerHTML = ''; }
 }
+// Mesma consultora com duas carteiras: no ranking entram juntas (soma vendido ÷ soma meta), que é como ela recebe
+const RF_JUNTAS = [['PE 01','PE EMB01'], ['JUA 01','JUA 03']];
+function rfJuntar(cs, diasRest) {
+  const out = cs.filter(c => !RF_JUNTAS.some(g => g.includes(c.carteira)));
+  RF_JUNTAS.forEach(g => {
+    const ps = g.map(k => cs.find(c => c.carteira === k)).filter(Boolean);
+    if (ps.length < 2) { out.push(...ps); return; }
+    const sm = k => ps.reduce((s,c) => s + (+c[k]||0), 0);
+    const meta = sm('meta'), vendido = sm('vendido'), hoje = sm('hoje'), falta = Math.max(0, meta - vendido - hoje);
+    out.push({...ps[0], carteira: g.join(' + '), carteiras: g, meta, vendido, hoje, falta, pct: meta ? Math.round(1000 * (vendido + hoje) / meta) / 10 : 0,
+      por_dia: diasRest > 0 ? falta / diasRest : falta, ritmo: sm('ritmo'), potencial: sm('potencial'), n_atrasados: sm('n_atrasados'),
+      clientes: ps.flatMap(c => c.clientes || []).sort((a,b) => b.gap - a.gap).slice(0, 8),
+      partes: ps.map(c => `${c.carteira} ${nf(c.pct,0)}%`).join(' · ')});
+  });
+  return out;
+}
 async function carregarRFEquipe() {
   const box = $('#rfEq'); if (!box) return;
   let D; try { D = await rpc('reta_final', {}); } catch(e) { box.innerHTML = '<div class="empty">Não foi possível carregar as metas.</div>'; return; }
-  const L = (D.carteiras || []).slice().sort((a,b) => b.pct - a.pct);
+  const L = rfJuntar(D.carteiras || [], D.dias_rest).sort((a,b) => b.pct - a.pct);
   if (!L.length) { box.innerHTML = '<div class="bh"><div><h3>Metas do mês</h3><p class="sub">Nenhuma meta gravada para este mês.</p></div></div>'; return; }
   const mesTxt = new Date(D.hoje + 'T12:00:00').toLocaleDateString('pt-BR', {month:'long'});
   const dTot = (+D.dias_feitos||0) + (+D.dias_rest||0); const esp = dTot ? Math.min(100, 100 * D.dias_feitos / dTot) : 100;
@@ -1857,9 +1874,9 @@ async function carregarRFEquipe() {
   const esc100 = Math.max(110, ...L.map(c => c.pct + 2));
   const X = p => (100 * Math.min(p, esc100) / esc100).toFixed(2);
   const med = i => ['🥇','🥈','🥉'][i] || `<span class="rk-n">${i+1}º</span>`;
-  const rows = L.map((c,i) => { const st = rfStatus(c); const vend = 100*c.vendido/c.meta, hj = 100*c.hoje/c.meta; const k = CART_AV[c.carteira];
-    return `<button class="rk-r" data-c="${esc(c.carteira)}"><span class="rk-pos">${med(i)}</span>
-      <span class="rk-who">${AV[k] ? avImg(k, 'rk-av') : `<span class="rk-av ini">${iniciais(c.consultor)}</span>`}<span><b>${esc(c.carteira)}</b><small>${esc(c.consultor||'')}</small></span></span>
+  const rows = L.map((c,i) => { const st = rfStatus(c); const vend = 100*c.vendido/c.meta, hj = 100*c.hoje/c.meta; const k = CART_AV[(c.carteiras||[c.carteira])[0]];
+    return `<button class="rk-r" data-c="${esc((c.carteiras||[c.carteira])[0])}"><span class="rk-pos">${med(i)}</span>
+      <span class="rk-who">${AV[k] ? avImg(k, 'rk-av') : `<span class="rk-av ini">${iniciais(c.consultor)}</span>`}<span><b>${esc(c.carteira)}</b><small>${esc(c.consultor||'')}</small>${c.partes ? `<small class="rk-pt">${esc(c.partes)}</small>` : ''}</span></span>
       <span class="rk-bar"><s class="m95"></s><i class="v rf-${st.k}" style="width:${X(vend)}%"></i><i class="h" style="left:${X(vend)}%;width:${X(Math.min(hj, esc100 - vend))}%"></i></span>
       <span class="rk-pct rf-${st.k}">${nf(c.pct,0)}%</span>
       <span class="rk-falta">${c.falta <= 0.5 ? `<b class="ok">+${nf(c.vendido + c.hoje - c.meta)}</b> m³ acima 🎉` : c.pct >= COMISSAO ? `💰 comissão · faltam <b>${nf(c.falta)}</b>` : `faltam <b>${nf(c.meta*COMISSAO/100 - c.vendido - c.hoje)}</b> p/ ${COMISSAO}%`}</span></button>`; }).join('');
