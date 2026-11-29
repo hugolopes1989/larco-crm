@@ -1287,7 +1287,7 @@ async function carregarLarq(eq) {
   const alvo = eq ? '__equipe' : S.cart;
   if (!alvo) { const w = $('#larq'); if (w) w.remove(); return; }
   if ($('#larq') && LQ.cart === alvo) return;
-  let D; try { D = eq ? await rpc('larquinho_equipe', {}) : await rpc('larquinho_dicas', {p_carteira: S.cart}); } catch(e) { const w = $('#larq'); if (w) w.remove(); return; }
+  let D; try { D = eq ? await rpc('larquinho_equipe', {}) : await rpc('larquinho_dicas', Object.assign({p_carteira: S.cart}, /[?&]natal=1/.test(location.search) && hojeSP().getMonth() !== 11 ? {p_previa: hojeSP().getFullYear() + '-12-01'} : {})); } catch(e) { const w = $('#larq'); if (w) w.remove(); return; }
   const fim = larqFimMes(D.hoje); if (fim) { D.dicas = [fim, ...(D.dicas || [])]; }
   LQ = {cart: alvo, D, i: 0};
   let W = $('#larq'); if (!W) { W = document.createElement('div'); W.id = 'larq'; document.body.appendChild(W); }
