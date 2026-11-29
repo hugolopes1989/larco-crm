@@ -213,6 +213,8 @@ button.lnk{border:0;background:none;color:#d63b33;cursor:pointer;font:600 13px I
 th.mf-in,td.mf-in{background:#fff8ef}
 .mf-ant{display:inline-block;margin-left:10px;font:500 13px Inter,sans-serif;color:var(--mut)}.mf-fim{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;padding:10px 14px;border-radius:12px;background:#fff4e5;color:#7a4a00}.mf-fim .sp{flex:1}.mf-fim.ok{background:#effaf3;color:#146c3b}.mf-fim.neg{background:#fff1ef;color:#8a1d17}
 .lq-ln{list-style:none;margin:6px 0 2px;padding:0;display:grid;gap:7px}.lq-ln li{display:flex;gap:8px;align-items:flex-start;background:#f5f7fd;border-radius:10px;padding:7px 9px}.lq-ln li>span{font-size:17px;line-height:1.2}.lq-ln b{display:block;font-size:13.5px;color:var(--g)}.lq-ln small{display:block;font-size:11.5px;color:var(--mut);margin-top:2px;line-height:1.35}
+.est-pf .pf-tab th.c{text-align:center;border-bottom:1px solid var(--line)}.pf-tab td small{display:block;font-size:11px;color:var(--mut);font-weight:500}.pf-tab td.pf-al{color:#c0261c;font-weight:700}
+.pf-tab tfoot td{border-top:2px solid var(--line)}.pf-tab tr.pf-dias td{background:#f5f7fd}.est-th .sp{flex:1}
 .vt-res{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 10px}.vt-res>div{background:#f5f7fd;border-radius:10px;padding:8px 12px;min-width:110px}.vt-res small{display:block;color:var(--mut);font-size:12px}.vt-res b{font:700 18px Poppins,sans-serif}.vt-res b.neg{color:#d63b33}.modal .plist td:nth-child(3){white-space:nowrap}
 .vt-cart{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.vt-cart span{background:#eef2ff;border-radius:999px;padding:3px 10px;font-size:13px}
 .pcard .pt{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:6px 0;border-top:1px solid #eef1f7}.pcard .pt small{color:var(--mut)}
@@ -1624,6 +1626,44 @@ const lerM3 = s => { s = (s || '').replace(/\./g, '').replace(',', '.').replace(
 const mascM3 = i => i.addEventListener('input', () => { let v = i.value.replace(/[^\d,]/g, ''); const k = v.indexOf(',');
   let a = k >= 0 ? v.slice(0, k) : v, b = k >= 0 ? v.slice(k + 1).replace(/,/g, '').slice(0, 3) : null;
   a = a.replace(/^0+(?=\d)/, ''); i.value = (a ? Number(a).toLocaleString('pt-BR') : (b != null ? '0' : '')) + (b != null ? ',' + b : ''); });
+// Produto final que dá para fazer com os componentes de UM terminal (a mistura sai sempre do mesmo terminal).
+// Gasolina C = 68% GAA + 32% anidro · Diesel B = 85% diesel A + 15% B100 · B100 dividido entre S10 e S500 pela meta da filial; o que sobrar de um vai para o outro.
+function pfCalc(x, r10) {
+  const g = k => Math.max(0, +x[k] || 0), temS500 = x.S500A != null;
+  const gaa = g('GAA'), ani = g('ANI'), b = g('B100'), a10 = g('S10A'), a500 = g('S500A');
+  const gc = x.GAA != null && x.ANI != null ? Math.min(gaa / 0.68, ani / 0.32) : 0;
+  const gLim = x.GAA == null || x.ANI == null ? null : gaa / 0.68 <= ani / 0.32 ? 'gasolina A' : 'anidro';
+  const r = temS500 ? r10 : 1;
+  let b10 = b * r, b500 = b * (1 - r);
+  let s10 = Math.min(a10 / 0.85, b10 / 0.15), s500 = temS500 ? Math.min(a500 / 0.85, b500 / 0.15) : 0;
+  const sob10 = b10 - s10 * 0.15, sob500 = b500 - s500 * 0.15;
+  if (sob10 > 0.5) { b500 += sob10; b10 -= sob10; s500 = temS500 ? Math.min(a500 / 0.85, b500 / 0.15) : 0; }
+  if (sob500 > 0.5) { b10 += sob500; b500 -= sob500; s10 = Math.min(a10 / 0.85, b10 / 0.15); }
+  const lim = (a, bb) => a / 0.85 <= bb / 0.15 ? 'diesel A' : 'B100';
+  return {GAS: gc, gLim, ETA: g('HID'), S10: s10, s10Lim: x.S10A != null ? lim(a10, b10) : null, S500: s500, s500Lim: temS500 ? lim(a500, b500) : null,
+    sobraB: Math.max(0, b - 0.15 * (s10 + s500)), temGas: x.GAA != null, temEta: x.HID != null, temS10: x.S10A != null, temS500};
+}
+const PF_COL = [['GAS','Gasolina C','temGas','gLim'],['ETA','Etanol hidratado','temEta',null],['S10','Diesel S10 B','temS10','s10Lim'],['S500','Diesel S500 B','temS500','s500Lim']];
+function cartaoPF(terms, its) {
+  const D = EST.D, md = D.meta_dia || {}; const m10 = +md.S10 || 0, m500 = +md.S500 || 0; const r10 = m10 + m500 > 0 ? m10 / (m10 + m500) : 1;
+  const rows = terms.map(t => { const ii = its.filter(i => i.terminal_id === t.id && i.estoque != null); if (!ii.length) return null;
+    const ag = {}, dp = {}; ii.forEach(i => { ag[i.produto] = i.estoque; dp[i.produto] = i.disponivel; });
+    return {t, a: pfCalc(ag, r10), d: pfCalc(dp, r10)}; }).filter(Boolean);
+  if (!rows.length) return '';
+  const cols = PF_COL.filter(c => rows.some(r => r.a[c[2]]));
+  const tot = k => rows.reduce((s, r) => s + (r.a[k] || 0), 0), totD = k => rows.reduce((s, r) => s + (r.d[k] || 0), 0);
+  const cel = (r, c) => !r.a[c[2]] ? '<td class="r mut" colspan="2">–</td>'
+    : `<td class="r"><b>${m3(r.a[c[0]])}</b>${c[3] && r.a[c[3]] ? `<small>limita: ${r.a[c[3]]}</small>` : ''}</td><td class="r ${r.d[c[0]] < EST.D.margem ? 'pf-al' : 'mut'}">${m3(r.d[c[0]])}</td>`;
+  const dias = k => md[k] ? (tot(k) / md[k]).toLocaleString('pt-BR', {maximumFractionDigits:1, minimumFractionDigits:1}) : '–';
+  const sobra = rows.filter(r => r.a.sobraB > 500);
+  return `<section class="card est-pf"><div class="est-th"><h3>🛢️ Produto final que dá para fazer</h3><small class="mut">m³ · mistura sempre no mesmo terminal</small></div>
+    <div class="scroll"><table class="ptab pf-tab"><thead><tr><th rowspan="2">Terminal</th>${cols.map(c => `<th colspan="2" class="c">${c[1]}</th>`).join('')}</tr>
+      <tr>${cols.map(() => '<th class="r">Agora</th><th class="r" title="Depois de sair o que já está lançado nos pedidos">Após pedidos</th>').join('')}</tr></thead>
+    <tbody>${rows.map(r => `<tr><td><b>${esc(r.t.nome)}</b></td>${cols.map(c => cel(r, c)).join('')}</tr>`).join('')}</tbody>
+    <tfoot><tr><td><b>Total ${esc((EST.fils.find(f => f.codigo === EST.fil) || {}).nome || '')}</b><small>soma dos terminais</small></td>${cols.map(c => `<td class="r"><b>${m3(tot(c[0]))}</b></td><td class="r">${m3(totD(c[0]))}</td>`).join('')}</tr>
+      <tr class="pf-dias"><td>Dias de estoque<small>agora ÷ cota diária da meta</small></td>${cols.map(c => `<td class="r" colspan="2"><b>${dias(c[0])}</b>${md[c[0]] ? `<small>cota ${m3(md[c[0]])} m³/dia</small>` : ''}</td>`).join('')}</tr></tfoot></table></div>
+    <p class="sub">Gasolina C = 68% gasolina A + 32% anidro. Diesel B = 85% diesel A + 15% B100. O B100 é dividido entre S10 e S500 pela meta da filial (${Math.round(100 * r10)}% / ${100 - Math.round(100 * r10)}%); se sobrar de um, vai para o outro.${sobra.length ? ` <b>B100 sobrando:</b> ${sobra.map(r => `${esc(r.t.nome)} ${m3(r.a.sobraB)} m³`).join(' · ')}.` : ''}</p></section>`;
+}
 async function telaEstoque(volta) {
   EST.volta = volta || EST.volta; S.view = 'est'; clearInterval(F.timer); clearInterval(P.timer);
   $('#app').innerHTML = `<header><button type="button" class="brand home" id="bHome" title="Voltar"><img class="lgimg" src="${LOGO_W}" alt="Larco"><span class="crm">CRM</span></button><h1>Estoque</h1><span class="sp"></span>
@@ -1664,6 +1704,7 @@ function desenharEst() {
     </div>
     ${alertas.length ? `<div class="est-alerta"><b>⚠ Se vender o que já está lançado, vai faltar produto</b>
       <ul>${alertas.map(a => `<li><b>${esc(nomeT(a.terminal_id))} · ${EST_PN[a.produto]}</b>: ${a.disponivel < 0 ? `faltam <b>${m3(-a.disponivel)} m³</b>` : `sobram só <b>${m3(a.disponivel)} m³</b>`} depois dos pedidos</li>`).join('')}</ul></div>` : ''}
+    ${cartaoPF(terms, its)}
     ${terms.map(t => cartaoEstT(t, its.filter(i => i.terminal_id === t.id), hoje)).join('')}
     <section class="card est-movs"><h3>Lançamentos de ${dt(EST.data)}</h3>
       ${movs.length ? `<table class="ptab"><thead><tr><th>Hora</th><th>Terminal</th><th>Produto</th><th>Tipo</th><th class="r">m³</th><th>Obs.</th><th>Quem</th><th></th></tr></thead><tbody>
@@ -1680,6 +1721,7 @@ function desenharEst() {
   $('#estData').onchange = e => { EST.data = e.target.value || iso(hojeSP()); carregarEst(); };
   m.querySelectorAll('[data-lanc]').forEach(b => b.onclick = () => modalEst(+b.dataset.lanc));
   m.querySelectorAll('[data-abs]').forEach(b => b.onclick = () => salvarAbertura(+b.dataset.abs));
+  m.querySelectorAll('[data-lastro]').forEach(b => b.onclick = () => modalLastro(+b.dataset.lastro));
   m.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
     if (!confirm('Excluir este lançamento?')) return;
     try { await rpc('estoque_excluir', {p_id: +b.dataset.del}); toast('Lançamento excluído.'); carregarEst(); } catch(e) { toast(e.message || 'Não deu para excluir.'); } });
@@ -1687,17 +1729,18 @@ function desenharEst() {
 }
 function cartaoEstT(t, its, hoje) {
   const semAb = its.filter(i => i.abertura == null);
+  const LA = {}; (EST.D.lastro || []).filter(l => l.terminal_id === t.id).forEach(l => LA[l.produto] = +l.litros);
   const linha = i => { const al = i.disponivel != null && i.disponivel < EST.D.margem;
     return `<tr class="${al ? 'al' : ''}"><td><b>${EST_PN[i.produto]}</b></td><td class="r">${fmtL(i.abertura)}</td>
       <td class="r ent">${i.entradas ? '+' + m3(i.entradas) : '–'}</td><td class="r sai">${i.saidas ? '−' + m3(i.saidas) : '–'}</td>
       <td class="r aju">${i.ajustes ? (i.ajustes > 0 ? '+' : '−') + m3(Math.abs(i.ajustes)) : '–'}</td>
       <td class="r">${i.faturado ? '−' + m3(i.faturado) : '–'}</td><td class="r"><b>${fmtL(i.estoque)}</b></td>
-      <td class="r mut">${i.lancado ? m3(i.lancado) : '–'}</td><td class="r disp"><b>${fmtL(i.disponivel)}</b>${al ? ' ⚠' : ''}</td></tr>`; };
-  return `<section class="card est-t"><div class="est-th"><h3>${esc(t.nome)}</h3>${hoje && !semAb.length ? `<button class="btn" data-lanc="${t.id}">+ Lançar movimento</button>` : ''}</div>
+      <td class="r mut">${i.lancado ? m3(i.lancado) : '–'}</td><td class="r disp"><b>${fmtL(i.disponivel)}</b>${al ? ' ⚠' : ''}</td><td class="r mut">${LA[i.produto] ? m3(LA[i.produto]) : '–'}</td></tr>`; };
+  return `<section class="card est-t"><div class="est-th"><h3>${esc(t.nome)}</h3><span class="sp"></span><button class="btn sm sec" data-lastro="${t.id}">Lastro</button>${hoje && !semAb.length ? `<button class="btn" data-lanc="${t.id}">+ Lançar movimento</button>` : ''}</div>
     ${semAb.length ? `<div class="est-ab"><b>🟢 Abertura de ${dt(EST.data)}: informe o estoque de cada produto no <u>início do dia</u>, antes do primeiro carregamento (em m³)</b>
       <div class="est-abg">${semAb.map(i => `<label>${EST_PN[i.produto]}<input inputmode="decimal" data-abp="${i.produto}" placeholder="0 m³"></label>`).join('')}</div>
       <button class="btn" data-abs="${t.id}">Salvar abertura</button></div>` : ''}
-    ${semAb.length === its.length ? '' : `<div class="scroll"><table class="ptab est-tab"><thead><tr><th>Produto</th><th class="r">Abertura</th><th class="r">Entradas</th><th class="r">Saídas</th><th class="r">Ajustes</th><th class="r">Vendido (SICOF)</th><th class="r">Estoque agora</th><th class="r">Pedidos lançados</th><th class="r">Disponível</th></tr></thead>
+    ${semAb.length === its.length ? '' : `<div class="scroll"><table class="ptab est-tab"><thead><tr><th>Produto</th><th class="r">Abertura</th><th class="r">Entradas</th><th class="r">Saídas</th><th class="r">Ajustes</th><th class="r">Vendido (SICOF)</th><th class="r">Estoque agora</th><th class="r">Pedidos lançados</th><th class="r">Disponível</th><th class="r" title="Fundo do tanque. Só para conhecimento: a abertura já é informada sem lastro.">Lastro ⓘ</th></tr></thead>
       <tbody>${its.filter(i => i.abertura != null).map(linha).join('')}</tbody></table></div>`}
   </section>`;
 }
@@ -1708,6 +1751,21 @@ async function salvarAbertura(tid) {
   if (vaz.length) return toast(`Preencha todos os produtos (use 0 se o tanque estiver vazio): falta ${vaz.map(([p]) => EST_PN[p]).join(', ')}.`);
   try { for (const [p, v] of vals) await rpc('estoque_lancar', {p_data: EST.data, p_terminal: tid, p_produto: p, p_tipo: 'abertura', p_litros: +v});
     toast('Abertura salva! ✅'); carregarEst(); } catch(e) { toast(e.message || 'Não deu para salvar.'); }
+}
+function modalLastro(tid) {
+  const t = EST.terms.find(x => x.id === tid); const its = (EST.D.itens || []).filter(i => i.terminal_id === tid);
+  const LA = {}; (EST.D.lastro || []).filter(l => l.terminal_id === tid).forEach(l => LA[l.produto] = +l.litros);
+  const d = document.createElement('div'); d.className = 'modal';
+  d.innerHTML = `<div class="mbox est-m"><h3>Lastro · ${esc(t.nome)}</h3><p class="sub">Volume que fica no fundo de cada tanque, em m³. É só para conhecimento: a abertura e os lançamentos continuam sendo informados <b>sem lastro</b>.</p>
+    <div class="est-abg">${its.map(i => `<label>${EST_PN[i.produto]}<input inputmode="decimal" data-lp="${i.produto}" value="${LA[i.produto] ? m3(LA[i.produto]) : ''}" placeholder="0 m³"></label>`).join('')}</div>
+    <div class="mact"><button class="btn sec" id="laX">Cancelar</button><button class="btn" id="laOk">Salvar lastro</button></div></div>`;
+  d.querySelectorAll('[data-lp]').forEach(mascM3);
+  d.querySelector('#laX').onclick = () => d.remove(); d.onclick = e => { if (e.target === d) d.remove(); };
+  d.querySelector('#laOk').onclick = async () => {
+    try { for (const i of d.querySelectorAll('[data-lp]')) { const v = lerM3(i.value); if (v === '' && LA[i.dataset.lp] == null) continue;
+        await rpc('estoque_lastro_salvar', {p_terminal: tid, p_produto: i.dataset.lp, p_litros: v === '' ? 0 : v}); }
+      d.remove(); toast('Lastro salvo ✅'); carregarEst(); } catch(e) { toast(e.message || 'Não deu para salvar.'); } };
+  document.body.appendChild(d);
 }
 function modalEst(tid) {
   const t = EST.terms.find(x => x.id === tid); const its = (EST.D.itens || []).filter(i => i.terminal_id === tid);
