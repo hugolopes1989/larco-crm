@@ -1750,8 +1750,10 @@ function desenharEst() {
     try { await rpc('estoque_excluir', {p_id: +b.dataset.del}); toast('Lançamento excluído.'); carregarEst(); } catch(e) { toast(e.message || 'Não deu para excluir.'); } });
   m.querySelectorAll('.est-ab input').forEach(mascM3);
 }
+const EST_DIA1 = '2026-11-30'; // primeiro dia de operação: a base lança a abertura do zero, mesmo já tendo uma calculada
 function cartaoEstT(t, its, hoje) {
-  const semAb = its.filter(i => i.abertura == null);
+  const dia1 = hoje && EST.data === EST_DIA1;
+  const semAb = its.filter(i => i.abertura == null || (dia1 && !i.abertura_lancada));
   const LA = {}, TRt = {}; (EST.D.lastro || []).filter(l => l.terminal_id === t.id).forEach(l => LA[l.produto] = +l.litros);
   (EST.D.transito || []).filter(l => l.terminal_id === t.id).forEach(l => TRt[l.produto] = +l.litros);
   const linha = i => { const al = i.disponivel != null && i.disponivel < EST.D.margem;
@@ -1762,7 +1764,8 @@ function cartaoEstT(t, its, hoje) {
       <td class="r mut">${i.lancado ? m3(i.lancado) : '–'}</td><td class="r disp"><b>${fmtL(i.disponivel)}</b>${al ? ' ⚠' : ''}</td><td class="r mut">${TRt[i.produto] ? m3(TRt[i.produto]) : '–'}</td><td class="r mut">${LA[i.produto] ? m3(LA[i.produto]) : '–'}</td></tr>`; };
   return `<section class="card est-t"><div class="est-th"><h3>${esc(t.nome)}</h3><span class="sp"></span><button class="btn sm sec" data-transito="${t.id}">🚢 Trânsito</button><button class="btn sm sec" data-lastro="${t.id}">Tancagem e lastro</button>${hoje && !semAb.length ? `<button class="btn" data-lanc="${t.id}">+ Lançar movimento</button>` : ''}</div>
     ${semAb.length ? `<div class="est-ab"><b>🟢 Abertura de ${dt(EST.data)}: informe o estoque de cada produto no <u>início do dia</u>, antes do primeiro carregamento (em m³)</b>
-      <div class="est-abg">${semAb.map(i => `<label>${EST_PN[i.produto]}<input inputmode="decimal" data-abp="${i.produto}" placeholder="0 m³"></label>`).join('')}</div>
+      ${dia1 ? '<p class="sub" style="margin:4px 0">Primeiro dia do controle: os campos já vêm com o que foi lançado antes. Confira com a medição, corrija o que for preciso e salve.</p>' : ''}
+      <div class="est-abg">${semAb.map(i => `<label>${EST_PN[i.produto]}<input inputmode="decimal" data-abp="${i.produto}" value="${i.abertura > 0 ? m3(i.abertura) : ''}" placeholder="0 m³"></label>`).join('')}</div>
       <button class="btn" data-abs="${t.id}">Salvar abertura</button></div>` : ''}
     ${semAb.length === its.length ? '' : `<div class="scroll"><table class="ptab est-tab"><thead><tr><th>Produto</th><th class="r">Abertura</th><th class="r">Entradas</th><th class="r">Saídas</th><th class="r">Ajustes</th><th class="r">Vendido (SICOF)</th><th class="r">Estoque agora</th><th class="r">Pedidos lançados</th><th class="r">Disponível</th><th class="r" title="Produto a caminho. Entra no estoque quando a base lança a entrada.">Trânsito</th><th class="r" title="Fundo do tanque. Só para conhecimento: a abertura já é informada sem lastro.">Lastro ⓘ</th></tr></thead>
       <tbody>${its.filter(i => i.abertura != null).map(linha).join('')}</tbody></table></div>`}
