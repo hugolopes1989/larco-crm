@@ -1946,18 +1946,20 @@ function modalEst(tid) {
       ${st.tipo ? `<p class="est-st">2. Qual produto?</p><div class="est-tg">${its.map(i => `<button class="est-b ${st.prod === i.produto ? 'on' : ''}" data-p="${i.produto}">${EST_PN[i.produto]}</button>`).join('')}</div>` : ''}
       ${st.tipo && st.prod ? `<p class="est-st">3. ${st.tipo === 'ajuste' ? `Quanto você mediu agora? <small>(o CRM calcula ${fmtL(it.estoque)} com o que o SICOF já faturou; meça com o carregamento parado)</small>` : 'Quantos m³?'}</p>
         <input id="esL" class="est-in" inputmode="decimal" placeholder="m³ (ex.: 45 ou 12,5)">
-        ${st.tipo === 'transf_saida' ? `<label class="est-lb">Para qual filial?<select id="esDest"><option value="">Escolha…</option>${fils.filter(f => f !== (EST.fils.find(x => x.codigo === EST.fil)||{}).nome).map(f => `<option>${f}</option>`).join('')}</select></label>` : ''}
+        ${st.tipo === 'transf_saida' ? `<label class="est-lb">Para qual filial?<select id="esDest"><option value="">Escolha…</option>${fils.filter(f => f !== (EST.fils.find(x => x.codigo === EST.fil)||{}).nome).map(f => `<option>${f}</option>`).join('')}<option value="__outra">Outra filial…</option></select></label>
+          <label class="est-lb" id="esOutraL" hidden>Qual filial?<input id="esOutra" placeholder="ex.: Itabuna, Candeias, Barreiras"></label>` : ''}
         ${['emp_rec','emp_conc'].includes(st.tipo) ? `<label class="est-lb">${st.tipo === 'emp_rec' ? 'De qual distribuidora?' : 'Para qual distribuidora?'}<input id="esDest" placeholder="ex.: Petrobahia"></label>` : ''}
         <label class="est-lb">${st.tipo === 'ajuste' ? 'Justificativa (obrigatória)' : 'Observação (opcional)'}<input id="esJ" placeholder="${st.tipo === 'ajuste' ? 'ex.: medição de régua às 7h' : 'ex.: navio NT Recife'}"></label>` : ''}
       <div class="mact"><button class="btn sec" id="esX">Cancelar</button><button class="btn" id="esOk" ${st.tipo && st.prod ? '' : 'disabled'}>Salvar</button></div></div>`;
     d.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { st.tipo = b.dataset.t; draw(); });
     d.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { st.prod = b.dataset.p; draw(); setTimeout(() => d.querySelector('#esL') && d.querySelector('#esL').focus(), 30); });
     const L = d.querySelector('#esL'); if (L) mascM3(L);
+    const sd = d.querySelector('select#esDest'); if (sd) sd.onchange = () => { const o = sd.value === '__outra'; d.querySelector('#esOutraL').hidden = !o; if (o) d.querySelector('#esOutra').focus(); };
     d.querySelector('#esX').onclick = () => d.remove();
     d.querySelector('#esOk').onclick = async () => {
-      const v = lerM3(d.querySelector('#esL')?.value); const dest = d.querySelector('#esDest')?.value || null; const j = d.querySelector('#esJ')?.value || null;
+      const v = lerM3(d.querySelector('#esL')?.value); let dest = d.querySelector('#esDest')?.value || null; if (dest === '__outra') dest = (d.querySelector('#esOutra')?.value || '').trim() ? 'Outra: ' + d.querySelector('#esOutra').value.trim() : null; const j = d.querySelector('#esJ')?.value || null;
       if (v === '' || (st.tipo !== 'ajuste' && +v === 0)) return toast('Informe o volume em m³.');
-      if (st.tipo === 'transf_saida' && !dest) return toast('Escolha a filial de destino.');
+      if (st.tipo === 'transf_saida' && !dest) return toast(d.querySelector('#esDest')?.value === '__outra' ? 'Escreva para qual filial está indo.' : 'Escolha a filial de destino.');
       if (st.tipo === 'ajuste' && !(j||'').trim()) return toast('Escreva a justificativa do ajuste.');
       try { const r = await rpc('estoque_lancar', {p_data: EST.data, p_terminal: tid, p_produto: st.prod, p_tipo: st.tipo, p_litros: +v, p_justificativa: j, p_destino: dest});
         d.remove(); toast(st.tipo === 'ajuste' ? `Ajuste salvo: ${r.litros >= 0 ? '+' : '−'}${m3(Math.abs(r.litros))} m³ ✅` : 'Lançamento salvo ✅'); carregarEst();
