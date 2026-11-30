@@ -1481,16 +1481,108 @@ function desenharRota() {
           ${v ? `<span class="rt-ok">Visitado ${new Date(v.inicio).toLocaleTimeString('pt-BR', {timeZone:'America/Sao_Paulo', hour:'2-digit', minute:'2-digit'})} · ${RES_VIS[v.resultado] || v.resultado}${v.tanque ? ' · tanque ' + v.tanque : ''}</span>` : ''}</div>
           <div class="rt-pa2">${v || S.me.perfil !== 'externo' ? '' : `<button class="btn sm" data-vis="${p.id}" data-c="${p.cliente_id}">📍 Iniciar visita</button>`}</div></div>`; }).join('') || '<div class="empty">Nenhuma parada neste dia.</div>'}
       <div class="pact">${url ? `<a class="btn" href="${url}" target="_blank" rel="noopener">🗺️ Abrir o dia no Google Maps</a>` : ''}
+        ${vis.length ? `${r.dias > 1 ? `<button class="btn sec" id="rtPdfD">📄 PDF do dia ${RT.dia}</button>` : ''}<button class="btn sec" id="rtPdf">📄 PDF da rota</button>` : ''}
         ${r.status !== 'concluida' ? '<button class="btn sec" id="rtConc">Concluir rota</button>' : ''}<button class="btn sec" id="rtDel">Excluir</button></div>
     </div><div><div id="rtMap" class="rt-map"></div></div></div>`;
   $('#rtVolta').onclick = () => { RT.modo = 'lista'; desenharRotas(); };
   box.querySelectorAll('#rtDias button').forEach(b => b.onclick = () => { RT.dia = +b.dataset.d; desenharRota(); });
   box.querySelectorAll('[data-vis]').forEach(b => b.onclick = () => abrirVisita(cliPorId(+b.dataset.c), +b.dataset.vis, async () => { await carregarRotas(); RT.ver = RT.lista.find(z => z.id === r.id); desenharRota(); }));
+  const nomeArq = sfx => `Visitas ${S.cart} ${r.nome}${sfx}`.replace(/[^\wÀ-ú\- ]+/g, '').replace(/\s+/g, '_') + '.pdf';
+  if ($('#rtPdf')) $('#rtPdf').onclick = () => exportarVisitas(vis.map(v => v.id), `${r.nome} · ${dt(r.data_ini)}`, nomeArq(''));
+  if ($('#rtPdfD')) $('#rtPdfD').onclick = () => exportarVisitas(diaPs.map(p => RT.vis[p.id]).filter(Boolean).map(v => v.id), `${r.nome} · dia ${RT.dia}`, nomeArq(' dia ' + RT.dia));
   if ($('#rtConc')) $('#rtConc').onclick = async () => { try { await api(`rotas?id=eq.${r.id}`, {method:'PATCH', body:JSON.stringify({status:'concluida'})}); r.status = 'concluida'; toast('Rota concluída'); desenharRota(); } catch(e) { toast(errTxt(e)); } };
   $('#rtDel').onclick = async () => { const b = $('#rtDel'); if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = 'Confirmar exclusão'; return; }
     try { await api(`rotas?id=eq.${r.id}`, {method:'PATCH', body:JSON.stringify({status:'cancelada'})}); toast('Rota excluída'); RT.modo = 'lista'; await telaRotas(); } catch(e) { toast(errTxt(e)); } };
   const feitos = new Set(ps.filter(p => RT.vis[p.id]).map(p => p.cliente_id));
   mapaRota('rtMap', centros()[(r.base||'').replace('/', '|')] || null, [cliDia], feitos);
+}
+
+/* ---------- PDF DE VISITAS (externo compartilha ao terminar) ---------- */
+let _jspdf = null;
+async function carregarJsPDF() {
+  if (window.jspdf) return window.jspdf;
+  if (!_jspdf) _jspdf = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js';
+    s.onload = () => ok(window.jspdf); s.onerror = () => { _jspdf = null; no(new Error('Não deu para carregar o gerador de PDF. Confira a internet.')); }; document.head.appendChild(s); });
+  return _jspdf;
+}
+const blobUrl64 = b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
+async function fotoVisita(path) {
+  try { const r = await fetch(`${SB_URL}/storage/v1/object/authenticated/visitas/${path}`, {headers:{apikey:SB_KEY, Authorization:`Bearer ${S.token}`}});
+    if (!r.ok) return null; return await blobUrl64(await r.blob()); } catch(e) { return null; }
+}
+async function dimImg(src) { return await new Promise(r => { const i = new Image(); i.onload = () => r([i.width, i.height]); i.onerror = () => r([4, 3]); i.src = src; }); }
+// vis: registros completos de visitas; fotosLocais: {vid: [dataURL...]} para não baixar de novo o que acabou de ser tirado
+async function gerarPdfVisitas(vis, titulo, fotosLocais = {}) {
+  const {jsPDF} = await carregarJsPDF(); const doc = new jsPDF({unit:'mm', format:'a4'});
+  const W = 210, M = 14, CW = W - 2 * M; let y = 0;
+  const AZ = [0, 27, 134], LJ = [242, 140, 40], CZ = [95, 104, 125];
+  const n2 = v => v == null ? '–' : Number(v).toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
+  const cab = () => { doc.setFillColor(...AZ); doc.rect(0, 0, W, 22, 'F'); try { doc.addImage(LOGO_W, 'PNG', M, 5, 36, 9); } catch(e) {}
+    doc.setTextColor(255); doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text('Relatório de visitas', W - M, 10, {align:'right'});
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text(titulo, W - M, 16, {align:'right'});
+    doc.setFillColor(...LJ); doc.rect(0, 22, W, 1.2, 'F'); y = 30; doc.setTextColor(30); };
+  const quebra = h => { if (y + h > 284) { doc.addPage(); cab(); } };
+  const lin = (rot, val) => { if (val == null || val === '' || val === '–') return; const t = doc.splitTextToSize(String(val), CW - 44); quebra(5 * t.length + 1);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...CZ); doc.text(rot, M, y);
+    doc.setFont('helvetica', 'normal'); doc.setTextColor(30); doc.text(t, M + 44, y); y += 5 * t.length; };
+  cab();
+  doc.setFontSize(10); doc.setTextColor(...CZ);
+  doc.text(`${S.me.nome || ''} · carteira ${S.cart || ''} · ${vis.length} visita${vis.length > 1 ? 's' : ''} · gerado em ${new Date().toLocaleString('pt-BR', {timeZone:'America/Sao_Paulo', dateStyle:'short', timeStyle:'short'})}`, M, y); y += 4;
+  const res = {}; vis.forEach(v => res[v.resultado] = (res[v.resultado] || 0) + 1);
+  doc.text(Object.entries(res).map(([k, n]) => `${RES_VIS[k] || k}: ${n}`).join('   ·   '), M, y + 4); y += 12;
+  for (const [i, v] of vis.entries()) {
+    const x = cliPorId(v.cliente_id) || {razao_social:'Posto fora da carteira'};
+    quebra(30); doc.setDrawColor(220, 224, 235); doc.setFillColor(245, 247, 253); doc.roundedRect(M, y - 5, CW, 13, 2, 2, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(11.5); doc.setTextColor(...AZ); doc.text(`${i + 1}. ${x.razao_social}`.slice(0, 70), M + 3, y + 0.5);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...CZ);
+    doc.text(`${x.municipio || ''}${x.uf ? '/' + x.uf : ''} · ${new Date(v.inicio).toLocaleString('pt-BR', {timeZone:'America/Sao_Paulo', dateStyle:'short', timeStyle:'short'})}${v.dist_posto_m != null ? ` · ${v.dist_posto_m <= 500 ? 'localização confirmada no posto' : 'a ' + (v.dist_posto_m / 1000).toFixed(1).replace('.', ',') + ' km do posto'}` : ''}`, M + 3, y + 5.5);
+    const rs = RES_VIS[v.resultado] || v.resultado || ''; doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
+    doc.setTextColor(...(v.resultado === 'vendeu' ? [23, 138, 73] : v.resultado === 'perdeu' ? [192, 38, 28] : LJ)); doc.text(rs.toUpperCase(), W - M - 3, y + 0.5, {align:'right'});
+    y += 13;
+    const QA = {dono:'Dono', gerente:'Gerente', frentista:'Frentista', outro:'Outro'};
+    lin('Atendido por', [QA[v.quem_atendeu], v.comprador_nome, v.comprador_whatsapp].filter(Boolean).join(' · '));
+    lin('Bandeira', [v.bandeira, v.visual_ok == null ? '' : v.visual_ok ? 'comunicação visual ok' : 'comunicação visual com problema'].filter(Boolean).join(' · '));
+    const nvd = v.nao_vende || []; const pb = [['gas','Gasolina'],['eta','Etanol'],['s10','S10'],['s500','S500']].map(([k, l]) => `${l} ${nvd.includes(k) ? 'não vende' : 'R$ ' + n2(v['preco_' + k])}`).join('   ');
+    lin('Preço de bomba', pb);
+    lin('Fornecedor atual', [v.fornecedor, v.preco_pago ? 'paga R$ ' + n2(v.preco_pago) : '', v.prazo_dias != null ? v.prazo_dias + ' dias' : '', v.frete].filter(Boolean).join(' · '));
+    const PC = {hoje:'hoje', semana:'esta semana', prox:'próxima semana', sem:'sem previsão'};
+    lin('Estoque', [v.tanque ? 'tanque ' + v.tanque : '', v.proxima_compra ? 'compra ' + PC[v.proxima_compra] : '', v.volume_medio_m3 ? 'média ' + String(v.volume_medio_m3).replace('.', ',') + ' m³ por compra' : ''].filter(Boolean).join(' · '));
+    lin('Concorrência', v.concorrente_visitou == null ? '' : (v.concorrente_visitou ? 'vendedor de outra distribuidora passou' : 'nenhum vendedor passou') + (v.concorrente_oferta ? ' · ' + v.concorrente_oferta : ''));
+    const IN = {sim:'Sim', talvez:'Talvez', nao:'Não'};
+    lin('Oportunidade', [v.interesse ? 'interesse: ' + IN[v.interesse] : '', v.produto_interesse, v.volume_potencial_m3 ? String(v.volume_potencial_m3).replace('.', ',') + ' m³/mês' : '', v.objecao ? 'objeção: ' + v.objecao : ''].filter(Boolean).join(' · '));
+    if (v.resultado === 'perdeu') lin('Motivo da perda', MOT[v.motivo_perda] || v.motivo_perda);
+    lin('Observações', v.observacao);
+    // fotos
+    const fs = fotosLocais[v.id] || await Promise.all((v.fotos || []).slice(0, 4).map(fotoVisita));
+    const ok = fs.filter(Boolean);
+    if (ok.length) { const fw = (CW - 3 * 4) / 4, fh = fw * 0.75; quebra(fh + 6); y += 1;
+      for (const [k, f] of ok.entries()) { const [iw, ih] = await dimImg(f); const s = Math.min(fw / iw, fh / ih); const w = iw * s, h = ih * s;
+        try { doc.addImage(f, 'JPEG', M + k * (fw + 4) + (fw - w) / 2, y + (fh - h) / 2, w, h); } catch(e) {} }
+      y += fh + 3; }
+    y += 5;
+  }
+  const pg = doc.getNumberOfPages(); for (let p = 1; p <= pg; p++) { doc.setPage(p); doc.setFontSize(8); doc.setTextColor(...CZ); doc.text(`Larco CRM · página ${p} de ${pg}`, W / 2, 292, {align:'center'}); }
+  return doc.output('blob');
+}
+function modalPdf(blob, nome, texto) {
+  const file = new File([blob], nome, {type:'application/pdf'});
+  const podeShare = navigator.canShare && navigator.canShare({files:[file]});
+  const d = document.createElement('div'); d.className = 'modal';
+  d.innerHTML = `<div class="mbox"><h3>📄 PDF pronto</h3><p class="sub">${esc(texto)}</p>
+    <div class="mact">${podeShare ? '<button class="btn" id="pdfSh">Compartilhar (WhatsApp, e-mail…)</button>' : ''}<button class="btn ${podeShare ? 'sec' : ''}" id="pdfDl">Baixar PDF</button><button class="btn sec" id="pdfX">Fechar</button></div></div>`;
+  document.body.appendChild(d);
+  d.querySelector('#pdfX').onclick = () => d.remove(); d.onclick = e => { if (e.target === d) d.remove(); };
+  d.querySelector('#pdfDl').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+  if (podeShare) d.querySelector('#pdfSh').onclick = async () => { try { await navigator.share({files:[file], title:nome.replace('.pdf', '')}); d.remove(); } catch(e) { if (e.name !== 'AbortError') toast('Não deu para compartilhar: use Baixar PDF.'); } };
+}
+async function exportarVisitas(ids, titulo, nome, fotosLocais) {
+  if (!ids.length) return toast('Nenhuma visita registrada para exportar.');
+  toast('Gerando o PDF…');
+  try {
+    const vis = await api(`visitas?id=in.(${ids.join(',')})&select=*&order=inicio`);
+    const blob = await gerarPdfVisitas(vis, titulo, fotosLocais);
+    modalPdf(blob, nome, `${vis.length} visita${vis.length > 1 ? 's' : ''} · ${titulo}`);
+  } catch(e) { toast('Não deu para gerar o PDF: ' + errTxt(e)); }
 }
 
 /* ---------- VISITA (checklist) ---------- */
@@ -1591,7 +1683,14 @@ function formVisita(d, x, paradaId, G, depois) {
         concorrente_oferta:fd.concorrente_oferta || null, interesse:V.interesse || null, produto_interesse:fd.produto_interesse || null, volume_potencial_m3:num(fd.volume_potencial_m3),
         objecao:fd.objecao || null, observacao:fd.observacao || null, resultado:V.resultado, motivo_perda:V.resultado === 'perdeu' ? fd.motivo_perda : null, fotos:paths, contato_id:ct?.id || null})});
       if ((fd.comprador_nome || '') !== (c.contato_comprador || '') || (fd.comprador_whatsapp || '') !== (c.contato_whatsapp || '')) { try { await salvarCtt([x], fd.comprador_nome, fd.comprador_whatsapp, c.contato_telefone || null); } catch(z) {} }
-      d.remove(); toast('Visita registrada ✓'); if (depois) await depois();
+      d.remove(); if (depois) await depois();
+      const fl = {[vid]: await Promise.all([fotos.fachada, fotos.preco, ...fotos.extra].filter(Boolean).slice(0, 4).map(blobUrl64))};
+      const dd = document.createElement('div'); dd.className = 'modal';
+      dd.innerHTML = `<div class="mbox"><h3>✅ Visita registrada</h3><p class="sub">${esc(x.razao_social)}. Quer gerar o relatório desta visita em PDF para compartilhar?</p>
+        <div class="mact"><button class="btn sec" id="vpNao">Agora não</button><button class="btn" id="vpSim">📄 Gerar PDF da visita</button></div></div>`;
+      document.body.appendChild(dd); dd.querySelector('#vpNao').onclick = () => dd.remove();
+      dd.querySelector('#vpSim').onclick = () => { dd.remove(); exportarVisitas([vid], `${x.razao_social} · ${new Date().toLocaleDateString('pt-BR')}`,
+        `Visita ${(x.razao_social || '').slice(0, 30)} ${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}`.replace(/[^\wÀ-ú\- ]+/g, '').replace(/\s+/g, '_') + '.pdf', fl); };
     } catch(er) { b.disabled = false; b.textContent = 'Encerrar visita'; err('Não foi possível salvar: ' + errTxt(er)); }
   };
 }
