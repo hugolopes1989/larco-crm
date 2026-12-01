@@ -272,7 +272,7 @@ th.mf-in,td.mf-in{background:#fff8ef}
 .acts{white-space:nowrap}.btn.sm.ok{background:var(--ok)}.btn.sm.sec{background:#fff;color:var(--g);border:1px solid var(--line)}
 .ptab tr.rb td{background:#fff6e6}
 main.eq.ped{margin-top:16px}
-.pu-regs{display:flex;gap:8px}.pu .chip,.pu-regs .chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:7px 16px;font:600 14px Inter,sans-serif;cursor:pointer;color:var(--g)}.pu-regs .chip.on{background:var(--g);color:#fff;border-color:var(--g)}
+.pu-regs{display:flex;gap:8px;flex-wrap:wrap}.pu .chip,.pu-regs .chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:7px 16px;font:600 14px Inter,sans-serif;cursor:pointer;color:var(--g)}.pu-regs .chip.on{background:var(--g);color:#fff;border-color:var(--g)}
 .pu-kpis,.atq-ind{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px}.pu-kpis>div,.atq-ind>div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
 .pu-kpis span,.atq-ind span,.pu-ind span{display:block;font-size:12px;color:var(--mut)}.pu-kpis b,.atq-ind b{font:700 22px Poppins,sans-serif;color:var(--g)}.pu-kpis small,.atq-ind small,.pu-ind small{font:500 12px Inter,sans-serif;color:var(--mut)}.pu-kpis em,.pu-ind em{display:block;font-style:normal;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 b.ruim{color:var(--coral)!important}b.ok{color:var(--ok)!important}
@@ -1995,8 +1995,9 @@ function modalEst(tid) {
 
 /* ---------- PULVERIZAÇÃO (dez/2026): para onde vão as vendas, dia a dia ----------
    Grande = grupo (ou posto avulso) com média ≥ grande_m3 m³/mês nos 6 meses anteriores. Pulverizado = todo o resto. */
-const PU = { reg:'MA', D:null };
-const ehPulvCart = c => /^MA /.test(c || '');
+const PU = { reg:'', D:null };
+const PU_REGS = [['','Todas',null],['SC','Suape e Cabedelo',/^(PE|AL|PB|RN|CE) /],['MA','Maranhão',/^MA /],['JT','Juazeiro e Teresina',/^(JUA|PI) /],['SNP','Sinop',/^SNP /]];
+const ehPulvCart = c => !!c;
 // concentração só acende depois de 10% da meta vendida (no começo do mês 2 ou 3 pedidos distorcem o %)
 const pulvConc = c => c.top1_pct != null && c.top1_pct > c.conc_max && (!c.meta || c.vendido >= 0.1 * c.meta);
 const pctTxt = v => v == null ? '–' : `${nf(v, 0)}%`;
@@ -2036,13 +2037,13 @@ async function telaPulv() {
 }
 function desenharPulv() {
   const D = PU.D, todas = (D.carteiras || []).filter(c => c.vendido > 0 || c.meta);
-  const regs = [['MA','Maranhão'],['','Todas']];
-  const L = todas.filter(c => !PU.reg || c.carteira.startsWith(PU.reg + ' '));
+  const rg = PU_REGS.find(r => r[0] === PU.reg) || PU_REGS[0];
+  const L = todas.filter(c => !rg[2] || rg[2].test(c.carteira));
   const sm = k => L.reduce((s, c) => s + (+c[k]||0), 0);
   const vend = sm('vendido'), pulv = sm('pulv'), postos = sm('postos'), alvo = sm('alvo_postos'), meta = sm('meta');
   const conc = L.filter(pulvConc).length;
   $('#puMain').innerHTML = `<div class="bh"><div><h3>Para onde estão indo as vendas</h3><p class="sub">${new Date(D.mes+'T12:00:00').toLocaleDateString('pt-BR',{month:'long', year:'numeric'})} · faturado até ${dt(D.fat_ate)} + pedidos confirmados de hoje · grande = grupo com média acima de ${nf(L[0]?.grande_m3 || 150)} m³/mês nos últimos 6 meses</p></div>
-      <div class="pu-regs">${regs.map(([k,l]) => `<button class="chip ${PU.reg===k?'on':''}" data-r="${k}">${l}</button>`).join('')}</div></div>
+      <div class="pu-regs">${PU_REGS.map(([k,l]) => `<button class="chip ${PU.reg===k?'on':''}" data-r="${k}">${l}</button>`).join('')}</div></div>
     <div class="pu-kpis">
       <div><span>Vendido no mês</span><b>${nf(vend)} m³</b><em>${meta ? `${pctTxt(100*vend/meta)} da meta (${nf(meta)} m³)` : ''}</em></div>
       <div><span>Postos comprando</span><b>${nf(postos)}<small> / ${nf(alvo)}</small></b>${pulvBarra(postos, alvo)}</div>
