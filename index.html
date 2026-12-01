@@ -802,17 +802,30 @@ function formContato(xs, g) {
      <div class="full"><button class="btn">Salvar contato</button></div>
    </form>`;
 }
+
+/* Preço e decimais digitados no celular: o teclado numérico de muitos Android só tem ponto, e o ponto era apagado como milhar (5.89 virava 589).
+   Preço (R$/L): ponto ou vírgula são o decimal; sem separador e acima de 20, entende que faltou a vírgula (589 → 5,89). */
+const lerPreco = v => { let t = String(v ?? '').trim().replace(/\s/g, '').replace(/[^\d.,]/g, ''); if (!t) return null;
+  const k = Math.max(t.lastIndexOf(','), t.lastIndexOf('.')); let n = k >= 0 ? Number(t.slice(0, k).replace(/[.,]/g, '') + '.' + t.slice(k + 1).replace(/[.,]/g, '')) : Number(t);
+  if (!isFinite(n)) return null; if (k < 0) while (n >= 20) n /= 10; return Math.round(n * 10000) / 10000; };
+/* Número decimal comum (m³ etc.): vírgula é decimal; ponto com exatamente 3 dígitos depois é milhar; outro ponto é decimal. */
+const lerDec = v => { let t = String(v ?? '').trim().replace(/\s/g, ''); if (!t) return null;
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+  const n = Number(t); return isFinite(n) ? n : null; };
+const mascPreco = el => { if (!el) return;
+  el.addEventListener('input', () => { let t = el.value.replace(/\./g, ',').replace(/[^\d,]/g, ''); const i = t.indexOf(','); if (i >= 0) t = t.slice(0, i + 1) + t.slice(i + 1).replace(/,/g, ''); if (t !== el.value) el.value = t; });
+  el.addEventListener('blur', () => { const n = lerPreco(el.value); if (n != null) el.value = n.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 4}); }); };
 function ligarFormContato(xs, reabrir) {
   const res = $('#res'); const tog = () => { const p = res.value === 'perdeu'; $('#lmot').style.display = p ? '' : 'none'; $('#lcon').style.display = p ? '' : 'none'; $('#sug').innerHTML = txtSugestao(xs, res.value); };
-  res.onchange = tog; tog();
+  res.onchange = tog; tog(); mascPreco($('#fct [name="preco_cotado"]'));
   $('#fct').onsubmit = async e => {
     e.preventDefault(); const fd = Object.fromEntries(new FormData(e.target));
     if (fd.resultado === 'perdeu' && !fd.motivo_perda) return toast('Informe o motivo da perda.');
-    const num = v => v ? Number(String(v).replace(/\./g,'').replace(',','.')) : null;
+    const num = lerDec;
     const lote = xs.length > 1 ? (crypto.randomUUID ? crypto.randomUUID() : null) : null;
     const proxG = xs.length > 1 ? xs.map(x => sugerirRetorno(x, fd.resultado)).sort()[0] : null;
     const corpo = xs.map(x => ({cliente_id:x.id, canal:fd.canal, resultado:fd.resultado, motivo_perda:fd.resultado==='perdeu'?fd.motivo_perda:null, concorrente:fd.concorrente||null,
-      produto:fd.produto||null, preco_cotado:num(fd.preco_cotado), volume_potencial_m3:num(fd.volume_potencial_m3), proximo_contato:proxG || sugerirRetorno(x, fd.resultado), observacao:fd.observacao||null, ...(lote?{lote}:{})}));
+      produto:fd.produto||null, preco_cotado:lerPreco(fd.preco_cotado), volume_potencial_m3:num(fd.volume_potencial_m3), proximo_contato:proxG || sugerirRetorno(x, fd.resultado), observacao:fd.observacao||null, ...(lote?{lote}:{})}));
     const b = e.target.querySelector('button'); b.disabled = true;
     try {
       await api('contatos', {method:'POST', headers:{Prefer:'return=minimal'}, body:JSON.stringify(corpo)});
@@ -1687,6 +1700,7 @@ function formVisita(d, x, paradaId, G, depois) {
   const V = {};
   d.querySelectorAll('.vchips').forEach(g => g.querySelectorAll('button').forEach(b => b.onclick = () => { g.querySelectorAll('button').forEach(z => z.classList.toggle('on', z === b)); V[g.dataset.n] = b.dataset.v;
     if (g.dataset.n === 'resultado') $('#vMot').style.display = b.dataset.v === 'perdeu' ? '' : 'none'; }));
+  d.querySelectorAll('input[name^="preco_"]').forEach(mascPreco);
   d.querySelectorAll('[data-nv]').forEach(ch => ch.onchange = () => { const i = d.querySelector(`[name="preco_${ch.dataset.nv}"]`); i.disabled = ch.checked; if (ch.checked) i.value = ''; });
   d.querySelectorAll('input[type=file]').forEach(inp => inp.onchange = async () => { const k = inp.dataset.f; const em = d.querySelector(`[data-p="${k}"]`); em.textContent = 'preparando…';
     try { const fs = [...inp.files].slice(0, k === 'extra' ? 3 : 1); const bl = []; for (const f of fs) bl.push(await comprimir(f));
@@ -1694,9 +1708,9 @@ function formVisita(d, x, paradaId, G, depois) {
     catch(e) { em.textContent = 'não foi possível ler a foto'; em.className = 'neg'; } });
   $('#vCanc').onclick = () => { if (confirmarSaida(d)) d.remove(); };
   $('#fVis').onsubmit = async e => { e.preventDefault(); const fd = Object.fromEntries(new FormData(e.target)); const err = m => { $('#vErr').textContent = m; $('#vErr').scrollIntoView({block:'center'}); };
-    const num = v => v ? Number(String(v).replace(/\./g, '').replace(',', '.')) : null;
+    const num = lerDec;
     const nv = [...d.querySelectorAll('[data-nv]:checked')].map(c => c.dataset.nv);
-    const precos = {gas:num(fd.preco_gas), eta:num(fd.preco_eta), s10:num(fd.preco_s10), s500:num(fd.preco_s500)};
+    const precos = {gas:lerPreco(fd.preco_gas), eta:lerPreco(fd.preco_eta), s10:lerPreco(fd.preco_s10), s500:lerPreco(fd.preco_s500)};
     if (!fotos.fachada) return err('Tire a foto da fachada.');
     if (!fotos.preco) return err('Tire a foto da placa de preço.');
     const falta = Object.entries(precos).filter(([k,v]) => v == null && !nv.includes(k)).map(([k]) => ({gas:'Gasolina', eta:'Etanol', s10:'S10', s500:'S500'})[k]);
@@ -1721,7 +1735,7 @@ function formVisita(d, x, paradaId, G, depois) {
       await api('visitas', {method:'POST', headers:{Prefer:'return=minimal'}, body:JSON.stringify({id:vid, cliente_id:x.id, carteira:S.cart, parada_id:paradaId || null, ...G,
         quem_atendeu:V.quem_atendeu || null, comprador_nome:fd.comprador_nome || null, comprador_whatsapp:fd.comprador_whatsapp || null, bandeira:fd.bandeira || null,
         visual_ok:V.visual_ok ? V.visual_ok === 's' : null, preco_gas:precos.gas, preco_eta:precos.eta, preco_s10:precos.s10, preco_s500:precos.s500, nao_vende:nv,
-        fornecedor:fd.fornecedor || null, preco_pago:num(fd.preco_pago), prazo_dias:fd.prazo_dias ? parseInt(fd.prazo_dias) : null, frete:fd.frete || null,
+        fornecedor:fd.fornecedor || null, preco_pago:lerPreco(fd.preco_pago), prazo_dias:fd.prazo_dias ? parseInt(fd.prazo_dias) : null, frete:fd.frete || null,
         tanque:tq, proxima_compra:V.proxima_compra || null, volume_medio_m3:num(fd.volume_medio_m3), concorrente_visitou:V.concorrente_visitou ? V.concorrente_visitou === 's' : null,
         concorrente_oferta:fd.concorrente_oferta || null, interesse:V.interesse || null, produto_interesse:fd.produto_interesse || null, volume_potencial_m3:num(fd.volume_potencial_m3),
         objecao:fd.objecao || null, observacao:fd.observacao || null, resultado:V.resultado, motivo_perda:V.resultado === 'perdeu' ? fd.motivo_perda : null, fotos:paths, contato_id:ct?.id || null})});
