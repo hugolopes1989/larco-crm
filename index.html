@@ -1997,6 +1997,8 @@ function modalEst(tid) {
    Grande = grupo (ou posto avulso) com média ≥ grande_m3 m³/mês nos 6 meses anteriores. Pulverizado = todo o resto. */
 const PU = { reg:'MA', D:null };
 const ehPulvCart = c => /^MA /.test(c || '');
+// concentração só acende depois de 10% da meta vendida (no começo do mês 2 ou 3 pedidos distorcem o %)
+const pulvConc = c => c.top1_pct != null && c.top1_pct > c.conc_max && (!c.meta || c.vendido >= 0.1 * c.meta);
 const pctTxt = v => v == null ? '–' : `${nf(v, 0)}%`;
 function pulvSerieSVG(s, alto) {
   const W = 300, H = alto || 70, n = s.length || 1, bw = W / n;
@@ -2007,7 +2009,7 @@ function pulvSerieSVG(s, alto) {
 }
 function pulvBarra(v, alvo, cls) { const p = alvo ? Math.min(100, 100 * v / alvo) : 0; return `<div class="pu-bar ${cls||''}"><i style="width:${p}%"></i></div>`; }
 function pulvCard(c, compacto) {
-  const top1 = c.top && c.top[0], conc = c.top1_pct != null && c.top1_pct > c.conc_max;
+  const top1 = c.top && c.top[0], conc = pulvConc(c);
   const posOk = c.alvo_postos && c.postos >= c.alvo_postos;
   return `<div class="pu-card">
     <div class="pu-h">${avImg(CART_AV[c.carteira] || avKey(c.consultor))}<div><b>${esc(c.carteira)}</b><span>${esc(c.consultor||'')}</span></div>
@@ -2038,7 +2040,7 @@ function desenharPulv() {
   const L = todas.filter(c => !PU.reg || c.carteira.startsWith(PU.reg + ' '));
   const sm = k => L.reduce((s, c) => s + (+c[k]||0), 0);
   const vend = sm('vendido'), pulv = sm('pulv'), postos = sm('postos'), alvo = sm('alvo_postos'), meta = sm('meta');
-  const conc = L.filter(c => c.top1_pct != null && c.top1_pct > c.conc_max).length;
+  const conc = L.filter(pulvConc).length;
   $('#puMain').innerHTML = `<div class="bh"><div><h3>Para onde estão indo as vendas</h3><p class="sub">${new Date(D.mes+'T12:00:00').toLocaleDateString('pt-BR',{month:'long', year:'numeric'})} · faturado até ${dt(D.fat_ate)} + pedidos confirmados de hoje · grande = grupo com média acima de ${nf(L[0]?.grande_m3 || 150)} m³/mês nos últimos 6 meses</p></div>
       <div class="pu-regs">${regs.map(([k,l]) => `<button class="chip ${PU.reg===k?'on':''}" data-r="${k}">${l}</button>`).join('')}</div></div>
     <div class="pu-kpis">
@@ -2079,7 +2081,7 @@ async function desenharAtaque() {
   const gr = (ATQ.L.grandes || []);
   box.innerHTML = (c ? `<div class="atq-ind">
       <div><span>Postos comprando</span><b>${nf(c.postos)}<small> / meta ${nf(c.alvo_postos)}</small></b>${pulvBarra(c.postos, c.alvo_postos, c.postos >= c.alvo_postos ? 'ok' : '')}</div>
-      <div><span>Maior grupo no seu volume</span><b class="${c.top1_pct > c.conc_max ? 'ruim' : 'ok'}">${pctTxt(c.top1_pct)}<small> máx ${nf(c.conc_max)}%</small></b></div>
+      <div><span>Maior grupo no seu volume</span><b class="${pulvConc(c) ? 'ruim' : 'ok'}">${pctTxt(c.top1_pct)}<small> máx ${nf(c.conc_max)}%</small></b></div>
       <div><span>Da lista, já compraram</span><b>${feitos.length}<small> de ${it.length}</small></b></div></div>` : '') +
     `<div class="atq-dica">🎯 Sua meta não pode depender de um cliente só. Os grandes grupos${gr.length ? ` (${gr.map(g => esc(g.grupo)).join(', ')})` : ''} são bônus: a base da meta está nesta lista.</div>` +
     (grupos || '<div class="empty">Nenhum cliente na lista de ataque.</div>');
