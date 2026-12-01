@@ -272,6 +272,23 @@ th.mf-in,td.mf-in{background:#fff8ef}
 .acts{white-space:nowrap}.btn.sm.ok{background:var(--ok)}.btn.sm.sec{background:#fff;color:var(--g);border:1px solid var(--line)}
 .ptab tr.rb td{background:#fff6e6}
 main.eq.ped{margin-top:16px}
+.pu-regs{display:flex;gap:8px}.pu .chip,.pu-regs .chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:7px 16px;font:600 14px Inter,sans-serif;cursor:pointer;color:var(--g)}.pu-regs .chip.on{background:var(--g);color:#fff;border-color:var(--g)}
+.pu-kpis,.atq-ind{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px}.pu-kpis>div,.atq-ind>div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.pu-kpis span,.atq-ind span,.pu-ind span{display:block;font-size:12px;color:var(--mut)}.pu-kpis b,.atq-ind b{font:700 22px Poppins,sans-serif;color:var(--g)}.pu-kpis small,.atq-ind small,.pu-ind small{font:500 12px Inter,sans-serif;color:var(--mut)}.pu-kpis em,.pu-ind em{display:block;font-style:normal;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+b.ruim{color:var(--coral)!important}b.ok{color:var(--ok)!important}
+.pu-bar{height:6px;background:#eef1f9;border-radius:9px;overflow:hidden;margin-top:5px}.pu-bar i{display:block;height:100%;background:var(--or);border-radius:9px}.pu-bar.ok i{background:var(--ok)}
+.pu-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px}
+.pu-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:0 4px 14px rgba(20,28,70,.05)}
+.pu-h{display:flex;align-items:center;gap:10px;margin-bottom:10px}.pu-h .avi{width:40px;height:40px;border-radius:50%;object-fit:cover}.pu-h>div>b{display:block;font:700 16px Poppins,sans-serif;color:var(--g)}.pu-h>div>span{font-size:12.5px;color:var(--mut)}
+.pu-v{margin-left:auto;text-align:right}.pu-v b{font:700 18px Poppins,sans-serif!important}
+.pu-ind{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.pu-ind b{font:700 18px Poppins,sans-serif;color:var(--g)}
+.pu-graf{margin:10px 0 6px}.pu-svg{width:100%;height:70px;display:block}.pu-leg{font-size:11.5px;color:var(--mut);display:flex;gap:6px;align-items:center}.pu-leg i{width:10px;height:10px;border-radius:2px;display:inline-block}.pu-leg i.g{background:var(--g)}.pu-leg i.p{background:var(--or);margin-left:8px}
+.pu-top>div{display:grid;grid-template-columns:1fr auto 42px;gap:8px;font-size:13px;padding:3px 0;border-top:1px dashed var(--line)}.pu-top span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pu-top em{font-style:normal;color:var(--mut);text-align:right}
+.atq-ind{padding:10px 10px 0;margin-bottom:6px}.atq-ind b{font-size:19px}
+.atq-dica{margin:4px 10px 10px;background:#fff6ec;border:1px solid #ffd9b0;border-radius:12px;padding:9px 12px;font-size:13px;color:#7a4200}
+.atq-sec h4{margin:14px 10px 2px;font:700 14.5px Poppins,sans-serif;color:var(--g);display:flex;justify-content:space-between}.atq-sec h4 span{font:600 12px Inter,sans-serif;color:var(--mut)}.atq-sec>p{margin:0 10px 6px;font-size:12px;color:var(--mut)}
+.row.atq.ok{background:#f1fbf4}
+
 .mgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}@media(max-width:1000px){.mgrid{grid-template-columns:1fr}}
 .mcard{all:unset;box-sizing:border-box;cursor:pointer;display:block;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;transition:box-shadow .15s,border-color .15s}
 .mcard:hover,.mcard:focus-visible{border-color:var(--or);box-shadow:0 8px 22px rgba(22,34,110,.1)}.mcard:focus-visible{outline:3px solid var(--ye)}
@@ -554,7 +571,7 @@ function resumoAtual() { return S.resumo.find(r => r.carteira_codigo === S.cart)
 function render() {
   const sup = S.gestao;
   const opts = (sup ? ['<option value="">Equipe (todas)</option>'] : []).concat(S.carteiras.map(c => { const r = S.resumo.find(x => x.carteira_codigo === c) || {}; return `<option value="${esc(c)}" ${c===S.cart?'selected':''}>${esc(c)}${r.consultor_nome ? ' · ' + esc(r.consultor_nome) : ''}${S.cobre && S.cobre[c] ? ` · cobrindo (${MOTIVO_COB[S.cobre[c].motivo] || ''} até ${dt(S.cobre[c].fim)})` : ''}</option>`; })).join('');
-  const hdr = `<header><button type="button" class="brand home" id="bHome" title="Ir para a página inicial"><img class="lgimg" src="${LOGO_W}" alt="Larco"><span class="crm">CRM</span></button><select id="selCart" aria-label="Carteira">${opts}</select><span class="sp"></span>${S.pedLib || verTodas() ? '<button class="btn sec" id="bPed">📦 Pedidos do dia</button>' : ''}${S.gestao ? '<button class="btn sec" id="bVisitas">🚗 Visitas</button>' : ''}${podeEst() && S.me.perfil !== 'faturamento' ? '<button class="btn sec" id="bEst">🛢️ Estoque</button>' : ''}${S.podeMeta ? '<button class="btn sec" id="bSimMetas">🎯 Metas</button>' : ''}<span class="who">${esc(S.me.nome)}</span><button class="btn sec" id="bSair">Sair</button></header>`;
+  const hdr = `<header><button type="button" class="brand home" id="bHome" title="Ir para a página inicial"><img class="lgimg" src="${LOGO_W}" alt="Larco"><span class="crm">CRM</span></button><select id="selCart" aria-label="Carteira">${opts}</select><span class="sp"></span>${S.pedLib || verTodas() ? '<button class="btn sec" id="bPed">📦 Pedidos do dia</button>' : ''}${S.gestao ? '<button class="btn sec" id="bVisitas">🚗 Visitas</button>' : ''}${S.gestao ? '<button class="btn sec" id="bPulv">📊 Pulverização</button>' : ''}${podeEst() && S.me.perfil !== 'faturamento' ? '<button class="btn sec" id="bEst">🛢️ Estoque</button>' : ''}${S.podeMeta ? '<button class="btn sec" id="bSimMetas">🎯 Metas</button>' : ''}<span class="who">${esc(S.me.nome)}</span><button class="btn sec" id="bSair">Sair</button></header>`;
   if (!S.cart) { $('#app').innerHTML = hdr + telaEquipe(); ligarHeader(); ligarEquipe(); return; }
   const r = resumoAtual(); const rows = S.rows;
   const fixa = r.aceita_prospect === false;
@@ -570,8 +587,9 @@ function render() {
     ${r.potencial_m3_mes ? `<div class="kpi"><b>${nf(r.potencial_m3_mes)} m³</b><span>Potencial/mês nos clientes</span></div>` : ''}
   </div>`;
   const LD = listaDist(); if (S.alvoCart !== S.cart) { S.alvoCart = S.cart; S.alvo = null; try { S.alvo = localStorage.getItem('larcocrm_alvo_'+S.cart); } catch(e) {} } if (S.alvo && !LD.includes(S.alvo)) S.alvo = null;
-  const tabs = [['hoje','Ligar hoje',nHoje],['clientes','Meus clientes',0],['recup','Recuperação',0],...(fixa?[]:[['prosp','Prospects',0]]),...(LD.length?[['caca','🎯 Caçar concorrente',0]]:[]),...(S.me.perfil === 'externo' || S.gestao ? [['rotas','🚗 Rotas',0]] : []),['mapa','Mapa',0]];
+  const tabs = [...(ehPulvCart(S.cart)?[['ataque','🎯 Lista de ataque',0]]:[]),['hoje','Ligar hoje',nHoje],['clientes','Meus clientes',0],['recup','Recuperação',0],...(fixa?[]:[['prosp','Prospects',0]]),...(LD.length?[['caca','🎯 Caçar concorrente',0]]:[]),...(S.me.perfil === 'externo' || S.gestao ? [['rotas','🚗 Rotas',0]] : []),['mapa','Mapa',0]];
   if (fixa && (S.tab === 'prosp')) S.tab = 'hoje';
+  if (S.tab === 'ataque' && !ehPulvCart(S.cart)) S.tab = 'hoje';
   if (S.tab === 'rotas' && S.me.perfil !== 'externo' && !S.gestao) S.tab = 'hoje';
   const nav = `<nav class="tabs">${tabs.map(([k,l,n]) => `<button data-t="${k}" class="${S.tab===k?'on':''}">${l}${n?`<span class="n">${n}</span>`:''}${k==='recup'?` (${nRec})`:''}${k==='prosp'?` (${nPros})`:''}</button>`).join('')}</nav>`;
   const corpo = S.tab === 'rotas' ? `<div class="wrap" style="grid-template-columns:1fr"><div id="rotas" class="rotas"></div></div>` : S.tab === 'mapa' ? `<div class="wrap" style="grid-template-columns:1fr"><div>${legenda()}<div id="map"></div></div></div>` :
@@ -595,6 +613,7 @@ function ligarHeader() {
   if ($('#bPed')) $('#bPed').onclick = () => telaPedidos();
   if ($('#bSimMetas')) $('#bSimMetas').onclick = () => telaMetas();
   if ($('#bVisitas')) $('#bVisitas').onclick = () => telaVisitas();
+  if ($('#bPulv')) $('#bPulv').onclick = () => telaPulv();
   if ($('#bEst')) $('#bEst').onclick = () => telaEstoque();
   $('#selCart').onchange = async e => { S.cart = e.target.value || null; S.sel = null; S.tab = S.cart ? 'hoje' : 'equipe'; await abrir(); };
 }
@@ -709,6 +728,7 @@ function ligarFerramentas() {
 function listaDist() { const c = {}; Object.values(S.dist).forEach(d => (d.distribuidoras||[]).forEach(x => { if (x.d !== 'LARCO') c[x.d] = (c[x.d]||0) + 1; })); return Object.keys(c).sort((a,b) => c[b]-c[a]); }
 const compraDe = id => (S.dist[id]?.distribuidoras || []).filter(x => x.d !== 'LARCO');
 function desenharLista() {
+  if (S.tab === 'ataque') { desenharAtaque(); return; }
   if (S.tab === 'caca' && !S.alvo) { $('#lista').style.display = 'none'; return; } else $('#lista').style.display = '';
   const f = S.filtro.trim().toLowerCase();
   const caca = S.tab === 'caca';
@@ -1973,6 +1993,98 @@ function modalEst(tid) {
   draw(); document.body.appendChild(d); d.onclick = e => { if (e.target === d) d.remove(); };
 }
 
+/* ---------- PULVERIZAÇÃO (dez/2026): para onde vão as vendas, dia a dia ----------
+   Grande = grupo (ou posto avulso) com média ≥ grande_m3 m³/mês nos 6 meses anteriores. Pulverizado = todo o resto. */
+const PU = { reg:'MA', D:null };
+const ehPulvCart = c => /^MA /.test(c || '');
+const pctTxt = v => v == null ? '–' : `${nf(v, 0)}%`;
+function pulvSerieSVG(s, alto) {
+  const W = 300, H = alto || 70, n = s.length || 1, bw = W / n;
+  const mx = Math.max(1, ...s.map(x => (+x.g||0) + (+x.p||0)));
+  const bars = s.map((x, i) => { const hg = H * (+x.g||0) / mx, hp = H * (+x.p||0) / mx, X = i * bw + 1;
+    return `<rect x="${X}" y="${H-hp}" width="${Math.max(1,bw-2)}" height="${hp}" fill="var(--or)"><title>${dt(x.d)} · pulverizado ${nf(x.p,1)} m³</title></rect><rect x="${X}" y="${H-hp-hg}" width="${Math.max(1,bw-2)}" height="${hg}" fill="var(--g)"><title>${dt(x.d)} · grandes ${nf(x.g,1)} m³</title></rect>`; }).join('');
+  return `<svg class="pu-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Vendas por dia: grandes clientes e pulverizado">${bars}</svg>`;
+}
+function pulvBarra(v, alvo, cls) { const p = alvo ? Math.min(100, 100 * v / alvo) : 0; return `<div class="pu-bar ${cls||''}"><i style="width:${p}%"></i></div>`; }
+function pulvCard(c, compacto) {
+  const top1 = c.top && c.top[0], conc = c.top1_pct != null && c.top1_pct > c.conc_max;
+  const posOk = c.alvo_postos && c.postos >= c.alvo_postos;
+  return `<div class="pu-card">
+    <div class="pu-h">${avImg(CART_AV[c.carteira] || avKey(c.consultor))}<div><b>${esc(c.carteira)}</b><span>${esc(c.consultor||'')}</span></div>
+      <div class="pu-v"><b>${nf(c.vendido)} m³</b><span>${c.meta ? `de ${nf(c.meta)} · ${pctTxt(100*c.vendido/c.meta)}` : 'sem meta'}</span></div></div>
+    <div class="pu-ind">
+      <div><span>Postos comprando</span><b class="${posOk?'ok':''}">${nf(c.postos)}<small> / ${nf(c.alvo_postos)}</small></b>${pulvBarra(c.postos, c.alvo_postos, posOk?'ok':'')}</div>
+      <div><span>Maior grupo</span><b class="${conc?'ruim':'ok'}">${pctTxt(c.top1_pct)}<small> máx ${nf(c.conc_max)}%</small></b><em>${top1 ? esc(top1.nome) : '–'}</em></div>
+      <div><span>Pulverizado</span><b>${pctTxt(c.pulv_pct)}</b><em>${nf(c.pulv)} m³ em clientes menores</em></div>
+      <div><span>Recuperados / novos</span><b>${nf(c.recup_n)}<small> · ${nf(c.novos_n)}</small></b><em>${nf((+c.recup_m3||0) + (+c.novos_m3||0))} m³</em></div>
+    </div>
+    ${compacto ? '' : `<div class="pu-graf">${pulvSerieSVG(c.serie || [])}<div class="pu-leg"><i class="g"></i>grandes <i class="p"></i>pulverizado</div></div>
+    <div class="pu-top">${(c.top||[]).map(t => `<div><span>${t.grande?'🏢 ':''}${esc(t.nome)}</span><b>${nf(t.m3)} m³</b><em>${c.vendido ? nf(100*t.m3/c.vendido,0) : 0}%</em></div>`).join('') || '<div class="empty">Nenhuma venda no mês ainda.</div>'}</div>`}
+  </div>`;
+}
+async function telaPulv() {
+  S.view = 'pulv'; clearInterval(P.timer);
+  $('#app').innerHTML = `<header><button type="button" class="brand home" id="bHome" title="Ir para a página inicial"><img class="lgimg" src="${LOGO_W}" alt="Larco"><span class="crm">CRM</span></button><h1>Pulverização das vendas</h1><span class="sp"></span>
+    <button class="btn sec" id="bVolta">← Voltar ao CRM</button><span class="who">${esc(S.me.nome)}</span><button class="btn sec" id="bSair">Sair</button></header><main class="eq ped pu" id="puMain"><div class="empty">Carregando…</div></main>`;
+  $('#bSair').onclick = () => { S.view = null; sair(); };
+  $('#bVolta').onclick = () => { S.view = null; render(); };
+  $('#bHome').onclick = () => { S.view = null; irHome(); };
+  try { PU.D = await rpc('pulverizacao', {p_data: hojeISO()}); } catch(e) { $('#puMain').innerHTML = `<div class="empty">Não foi possível carregar. ${esc(errTxt(e))}</div>`; return; }
+  desenharPulv();
+}
+function desenharPulv() {
+  const D = PU.D, todas = (D.carteiras || []).filter(c => c.vendido > 0 || c.meta);
+  const regs = [['MA','Maranhão'],['','Todas']];
+  const L = todas.filter(c => !PU.reg || c.carteira.startsWith(PU.reg + ' '));
+  const sm = k => L.reduce((s, c) => s + (+c[k]||0), 0);
+  const vend = sm('vendido'), pulv = sm('pulv'), postos = sm('postos'), alvo = sm('alvo_postos'), meta = sm('meta');
+  const conc = L.filter(c => c.top1_pct != null && c.top1_pct > c.conc_max).length;
+  $('#puMain').innerHTML = `<div class="bh"><div><h3>Para onde estão indo as vendas</h3><p class="sub">${new Date(D.mes+'T12:00:00').toLocaleDateString('pt-BR',{month:'long', year:'numeric'})} · faturado até ${dt(D.fat_ate)} + pedidos confirmados de hoje · grande = grupo com média acima de ${nf(L[0]?.grande_m3 || 150)} m³/mês nos últimos 6 meses</p></div>
+      <div class="pu-regs">${regs.map(([k,l]) => `<button class="chip ${PU.reg===k?'on':''}" data-r="${k}">${l}</button>`).join('')}</div></div>
+    <div class="pu-kpis">
+      <div><span>Vendido no mês</span><b>${nf(vend)} m³</b><em>${meta ? `${pctTxt(100*vend/meta)} da meta (${nf(meta)} m³)` : ''}</em></div>
+      <div><span>Postos comprando</span><b>${nf(postos)}<small> / ${nf(alvo)}</small></b>${pulvBarra(postos, alvo)}</div>
+      <div><span>Pulverizado</span><b>${pctTxt(vend ? 100*pulv/vend : null)}</b><em>${nf(pulv)} m³ fora dos grandes grupos</em></div>
+      <div><span>Carteiras acima do limite de concentração</span><b class="${conc?'ruim':'ok'}">${conc}</b><em>de ${L.length}</em></div>
+    </div>
+    <div class="pu-grid">${L.map(c => pulvCard(c)).join('')}</div>`;
+  document.querySelectorAll('.pu-regs .chip').forEach(b => b.onclick = () => { PU.reg = b.dataset.r; desenharPulv(); });
+}
+/* aba "🎯 Lista de ataque" do consultor */
+const ATQ = { cart:null, data:null, L:null, P:null };
+const ATQ_CAT = { caindo:['📉 Caindo: recuperar o volume','Ainda compram, mas abaixo da própria média. O número é quanto falta por mês.'],
+  parado:['💤 Parados: trazer de volta','Compravam e pararam há mais de 45 dias. O número é a média mensal deles.'],
+  prospect:['🌱 Prospects: conquistar','Nunca compraram da Larco. O número é o volume que compram no mercado.'] };
+async function carregarAtaque(forca) {
+  const d = hojeISO();
+  if (!forca && ATQ.cart === S.cart && ATQ.data === d && ATQ.L) return;
+  ATQ.cart = S.cart; ATQ.data = d; ATQ.L = null; ATQ.P = null;
+  const [L, P] = await Promise.all([rpc('lista_ataque', {p_carteira: S.cart, p_data: d}).catch(() => null), rpc('pulverizacao', {p_data: d}).catch(() => null)]);
+  if (ATQ.cart !== S.cart) return;
+  ATQ.L = L; ATQ.P = P && (P.carteiras || []).find(c => c.carteira === S.cart);
+}
+async function desenharAtaque() {
+  const box = $('#lista'); if (!box) return;
+  if (!ATQ.L || ATQ.cart !== S.cart) { box.innerHTML = '<div class="empty">Montando a lista de ataque…</div>'; await carregarAtaque(); if (S.tab !== 'ataque') return; }
+  if (!ATQ.L) { box.innerHTML = '<div class="empty">Não foi possível carregar a lista de ataque.</div>'; return; }
+  ['#ordem','#fdist'].forEach(q => { const e = $(q); if (e) e.style.display = 'none'; });
+  const fq = (S.filtro || '').trim().toLowerCase();
+  const it = (ATQ.L.itens || []).filter(x => !fq || [x.nome, x.razao, x.municipio, x.grupo].some(v => (v || '').toLowerCase().includes(fq))), c = ATQ.P;
+  const feitos = it.filter(x => +x.mes_m3 > 0);
+  const linha = x => `<div class="row atq ${S.sel===x.id?'sel':''} ${+x.mes_m3>0?'ok':''}" tabindex="0" data-id="${x.id}"><span class="dot ${+x.mes_m3>0?'verde':x.cat==='caindo'?'amarelo':x.cat==='parado'?'vermelho':'sem_compra'}"></span>
+    <div><div class="nm">${+x.mes_m3>0?'✅ ':''}${esc(x.nome)}</div><div class="sub">${esc(x.municipio||'')}${x.grupo?` · ${esc(x.grupo)}`:''}${x.ult?` · última compra ${dt(x.ult)} (${x.dias}d)`:''}${+x.mes_m3>0?` · <b>comprou ${nf(x.mes_m3,1)} m³ no mês</b>`:''}</div></div>
+    <div class="num"><b>${nf(x.pot, x.pot<10?1:0)} m³</b>${x.cat==='prospect'?'no mercado':x.cat==='caindo'?'a recuperar':'por mês'}</div></div>`;
+  const grupos = ['caindo','parado','prospect'].map(k => { const xs = it.filter(x => x.cat === k); if (!xs.length) return '';
+    return `<div class="atq-sec"><h4>${ATQ_CAT[k][0]} <span>${xs.filter(x=>+x.mes_m3>0).length}/${xs.length}</span></h4><p>${ATQ_CAT[k][1]}</p>${xs.map(linha).join('')}</div>`; }).join('');
+  const gr = (ATQ.L.grandes || []);
+  box.innerHTML = (c ? `<div class="atq-ind">
+      <div><span>Postos comprando</span><b>${nf(c.postos)}<small> / meta ${nf(c.alvo_postos)}</small></b>${pulvBarra(c.postos, c.alvo_postos, c.postos >= c.alvo_postos ? 'ok' : '')}</div>
+      <div><span>Maior grupo no seu volume</span><b class="${c.top1_pct > c.conc_max ? 'ruim' : 'ok'}">${pctTxt(c.top1_pct)}<small> máx ${nf(c.conc_max)}%</small></b></div>
+      <div><span>Da lista, já compraram</span><b>${feitos.length}<small> de ${it.length}</small></b></div></div>` : '') +
+    `<div class="atq-dica">🎯 Sua meta não pode depender de um cliente só. Os grandes grupos${gr.length ? ` (${gr.map(g => esc(g.grupo)).join(', ')})` : ''} são bônus: a base da meta está nesta lista.</div>` +
+    (grupos || '<div class="empty">Nenhum cliente na lista de ataque.</div>');
+  box.querySelectorAll('.row').forEach(el => { const go = () => { if (S.rows.some(r => r.id === +el.dataset.id)) abrirFicha(+el.dataset.id); else toast('Cliente fora da lista desta carteira.'); }; el.onclick = go; el.onkeydown = e => { if (e.key === 'Enter') go(); }; });
+}
 async function telaVisitas() {
   S.view = 'vis'; clearInterval(P.timer);
   $('#app').innerHTML = `<header><button type="button" class="brand home" id="bHome" title="Ir para a página inicial"><img class="lgimg" src="${LOGO_W}" alt="Larco"><span class="crm">CRM</span></button><h1>Rotas e visitas</h1><span class="sp"></span>
