@@ -272,6 +272,7 @@ th.mf-in,td.mf-in{background:#fff8ef}
 .acts{white-space:nowrap}.btn.sm.ok{background:var(--ok)}.btn.sm.sec{background:#fff;color:var(--g);border:1px solid var(--line)}
 .ptab tr.rb td{background:#fff6e6}
 main.eq.ped{margin-top:16px}
+.cplan td small{display:block;font-size:11px;color:var(--mut);font-weight:500}.cplan td small.atr{color:var(--coral);font-weight:700}.cplan td small.ok{color:var(--ok);font-weight:700}.cplan tr.csug td{background:#fff6ec}.cplan tr.clib td{background:#f3f6ff}
 .pu-regs{display:flex;gap:8px;flex-wrap:wrap}.pu .chip,.pu-regs .chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:7px 16px;font:600 14px Inter,sans-serif;cursor:pointer;color:var(--g)}.pu-regs .chip.on{background:var(--g);color:#fff;border-color:var(--g)}
 .pu-kpis,.atq-ind{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px}.pu-kpis>div,.atq-ind>div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
 .pu-kpis span,.atq-ind span,.pu-ind span{display:block;font-size:12px;color:var(--mut)}.pu-kpis b,.atq-ind b{font:700 22px Poppins,sans-serif;color:var(--g)}.pu-kpis small,.atq-ind small,.pu-ind small{font:500 12px Inter,sans-serif;color:var(--mut)}.pu-kpis em,.pu-ind em{display:block;font-style:normal;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -2942,8 +2943,21 @@ async function abrirCota() {
   const vC = (t,g) => { const c = cot.find(x => x.terminal_id === t && x.grupo === g); return c ? nf(c.litros) : ''; };
   const vR = (c, g) => { const r = res.find(x => x.carteira === c && x.grupo === g); const s = sug.find(x => x.carteira === c && x.grupo === g); return r ? (+r.litros ? nf(r.litros) : '') : s ? nf(s.litros) : ''; };
   const sR = (c, g) => { const s = sug.find(x => x.carteira === c && x.grupo === g); return s ? nf(s.litros) : '0'; };
+  let PL = null; try { PL = await rpc('cota_planejamento', {p_data:P.data, p_filial:P.fil}); } catch(e) {}
+  const plG = g => (PL && PL.grupos || []).find(x => x.grupo === g) || {};
+  const plSug = g => { const x = plG(g); return Math.max(+x.planejada || 0, +x.performance || 0); };
+  const m3c = l => { const v = (+l || 0) / 1000; return nf(v, v && v < 10 ? 1 : 0); }; const nd = x => nf(x, +x % 1 ? 1 : 0);
+  const planTab = PL ? `<h3 style="margin-top:4px">Planejamento do dia</h3><div class="scroll"><table class="ptab cplan"><thead><tr><th>m³</th>${gs.map(g => `<th class="r">${GR[g]}</th>`).join('')}</tr></thead><tbody>
+    <tr><td>Meta do mês da filial</td>${gs.map(g => `<td class="r">${m3c(plG(g).meta)}</td>`).join('')}</tr>
+    <tr><td>Vendido até ontem</td>${gs.map(g => { const x = plG(g); return `<td class="r">${m3c(x.vendido)}${+x.meta ? `<small> ${nf(100 * x.vendido / x.meta, 0)}%</small>` : ''}</td>`; }).join('')}</tr>
+    <tr><td>Cota planejada <small>meta ÷ ${nd(PL.dias_mes)} dias úteis</small></td>${gs.map(g => `<td class="r">${m3c(plG(g).planejada)}</td>`).join('')}</tr>
+    <tr><td>Meta de performance <small>o que falta ÷ ${nd(PL.dias_rest)} dias úteis restantes</small></td>${gs.map(g => `<td class="r">${m3c(plG(g).performance)}</td>`).join('')}</tr>
+    <tr class="csug"><td><b>Cota sugerida para hoje</b></td>${gs.map(g => { const x = plG(g), at = (+x.performance || 0) > (+x.planejada || 0) * 1.005;
+      return `<td class="r"><b>${m3c(plSug(g))}</b><small class="${at ? 'atr' : 'ok'}">${!+x.meta ? 'sem meta' : at ? '▲ atrasado: aumentar' : '✓ no ritmo: manter'}</small></td>`; }).join('')}</tr>
+    <tr class="clib"><td>Cota que você está liberando</td>${gs.map(g => `<td class="r" data-lib="${g}">–</td>`).join('')}</tr>
+    </tbody></table></div><p class="sub">Atrasado: a meta de performance passa a planejada, então a sugestão sobe para recuperar o ritmo. No ritmo ou adiantado: mantém a planejada. Vendido = pedidos confirmados da filial no mês até ontem. Sábado vale meio dia.</p>` : '';
   const d = document.createElement('div'); d.className = 'modal';
-  d.innerHTML = `<div class="mbox" style="width:min(820px,100%)"><h3>Cota da manhã · ${esc(fil.nome)} · ${dt(P.data)}</h3><p class="sub">Litros disponíveis por terminal. ${esc(origem)}</p>
+  d.innerHTML = `<div class="mbox" style="width:min(820px,100%)"><h3>Cota da manhã · ${esc(fil.nome)} · ${dt(P.data)}</h3><p class="sub">Litros disponíveis por terminal. ${esc(origem)}</p>${planTab}<h3 style="margin-top:14px">Cota por terminal <small class="sub">litros</small></h3>
     <div class="scroll"><table class="ptab"><thead><tr><th>Terminal</th>${gs.map(g => `<th class="r">${GR[g]}</th>`).join('')}</tr></thead><tbody>
     ${ts.map(t => `<tr><td><b>${esc(t.nome)}</b></td>${gs.map(g => t.grupos.includes(g) ? `<td class="r"><input class="mi" inputmode="numeric" data-t="${t.id}" data-g="${g}" value="${vC(t.id,g)}"></td>` : '<td class="r mut">—</td>').join('')}</tr>`).join('')}
     </tbody></table></div>
@@ -2952,7 +2966,11 @@ async function abrirCota() {
     <p class="sub">A sugestão é a média do que os clientes bandeira Larco de cada carteira compraram nas últimas 8 ${esc(dsem)}s nesta filial, arredondada para cima. Cada carteira só usa a própria reserva; às 14:00 a sobra volta para todos.</p>
     <div class="mact"><button class="btn sec" id="cX">Cancelar</button><button class="btn" id="cOk">Salvar e liberar cota</button></div></div>`;
   document.body.appendChild(d);
-  d.querySelectorAll('input.mi').forEach(i => i.oninput = () => { i.value = i.value.replace(/\D/g,'').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); });
+  const somaLib = () => gs.forEach(g => { const td = d.querySelector(`td[data-lib="${g}"]`); if (!td) return;
+    const l = [...d.querySelectorAll(`input[data-t][data-g="${g}"]`)].reduce((a, i) => a + +(i.value || '').replace(/\D/g, ''), 0), sg = plSug(g);
+    td.innerHTML = `${m3c(l)}${sg ? `<small class="${l >= sg * 0.995 ? 'ok' : 'atr'}">${l >= sg * 0.995 ? '✓ cobre a sugerida' : `faltam ${m3c(sg - l)}`}</small>` : ''}`; });
+  d.querySelectorAll('input.mi').forEach(i => i.oninput = () => { i.value = i.value.replace(/\D/g,'').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); somaLib(); });
+  somaLib();
   d.querySelector('#cX').onclick = () => d.remove();
   d.querySelector('#cOk').onclick = async () => {
     const num = v => +(v || '').replace(/\D/g, '');
