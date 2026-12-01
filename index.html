@@ -1014,7 +1014,11 @@ function desenharCarteiras() {
     </button>`; }).join('') || '<div class="empty">Nenhuma carteira nesta região.</div>';
   document.querySelectorAll('.cc').forEach(el => el.onclick = async () => { S.cart = el.dataset.c; S.tab = 'hoje'; await abrir(); });
 }
-const hojeSP = () => new Date(new Date().toLocaleString('en-US', {timeZone:'America/Sao_Paulo'}));
+const hojeSPReal = () => new Date(new Date().toLocaleString('en-US', {timeZone:'America/Sao_Paulo'}));
+/* Virada antecipada de mês: com o faturamento encerrado, a partir das 22h do último dia o CRM já abre o mês seguinte. */
+const VIRADA_ANT = {'2026-11-30': 22};
+const viradaAnt = () => { const r = hojeSPReal(), k = `${r.getFullYear()}-${String(r.getMonth()+1).padStart(2,'0')}-${String(r.getDate()).padStart(2,'0')}`; return VIRADA_ANT[k] != null && r.getHours() >= VIRADA_ANT[k]; };
+const hojeSP = () => { const r = hojeSPReal(); if (!viradaAnt()) return r; const d = new Date(r); d.setDate(d.getDate() + 1); return d; };
 const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 function periodo(k) { const h = hojeSP(), a = new Date(h);
   if (k === 'ontem') { a.setDate(a.getDate()-1); if (a.getDay() === 0) a.setDate(a.getDate()-1); return [iso(a), iso(a)]; }
@@ -1312,7 +1316,7 @@ async function carregarLarq(eq) {
   const alvo = eq ? '__equipe' : S.cart;
   if (!alvo) { const w = $('#larq'); if (w) w.remove(); return; }
   if ($('#larq') && LQ.cart === alvo) return;
-  let D; try { D = eq ? await rpc('larquinho_equipe', {}) : await rpc('larquinho_dicas', Object.assign({p_carteira: S.cart}, /[?&]natal=1/.test(location.search) && hojeSP().getMonth() !== 11 ? {p_previa: hojeSP().getFullYear() + '-12-01'} : {})); } catch(e) { const w = $('#larq'); if (w) w.remove(); return; }
+  let D; try { D = eq ? await rpc('larquinho_equipe', {}) : await rpc('larquinho_dicas', Object.assign({p_carteira: S.cart}, viradaAnt() ? {p_previa: hojeISO()} : /[?&]natal=1/.test(location.search) && hojeSP().getMonth() !== 11 ? {p_previa: hojeSP().getFullYear() + '-12-01'} : {})); } catch(e) { const w = $('#larq'); if (w) w.remove(); return; }
   const fim = larqFimMes(D.hoje); if (fim) { D.dicas = [fim, ...(D.dicas || [])]; }
   LQ = {cart: alvo, D, i: 0};
   let W = $('#larq'); if (!W) { W = document.createElement('div'); W.id = 'larq'; document.body.appendChild(W); }
