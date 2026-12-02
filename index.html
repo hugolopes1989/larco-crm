@@ -571,7 +571,7 @@ async function iniciar() {
   S.tab = S.gestao ? 'equipe' : 'hoje';
   try { S.pedLib = (await api('filiais?liberada_equipe=eq.true&select=codigo')).length > 0; } catch(e) { S.pedLib = true; }
   if (S.gestao) return telaCentral();
-  if (S.me.perfil === 'externo') return telaExterno();
+  if (S.me.perfil === 'externo' && !diaInterno()) return telaExterno();
   await abrir();
 }
 function sair() { try { localStorage.removeItem('larcocrm_rt'); } catch(e) {} Object.assign(S, {token:null, refresh:null, user:null, me:null}); telaLogin(); }
@@ -594,7 +594,7 @@ function resumoAtual() { return S.resumo.find(r => r.carteira_codigo === S.cart)
 function render() {
   const sup = S.gestao;
   const opts = (sup ? ['<option value="">Equipe (todas)</option>'] : []).concat(S.carteiras.map(c => { const r = S.resumo.find(x => x.carteira_codigo === c) || {}; return `<option value="${esc(c)}" ${c===S.cart?'selected':''}>${esc(c)}${r.consultor_nome ? ' · ' + esc(r.consultor_nome) : ''}${S.cobre && S.cobre[c] ? ` · cobrindo (${MOTIVO_COB[S.cobre[c].motivo] || ''} até ${dt(S.cobre[c].fim)})` : ''}</option>`; })).join('');
-  const hdr = `<header><button type="button" class="brand home" id="bHome" title="Ir para a página inicial"><img class="lgimg" src="${LOGO_W}" alt="Larco"><span class="crm">CRM</span></button><select id="selCart" aria-label="Carteira">${opts}</select><span class="sp"></span>${S.pedLib || verTodas() ? '<button class="btn sec" id="bPed">📦 Pedidos do dia</button>' : ''}${S.gestao ? '<button class="btn sec" id="bVisitas">🚗 Visitas</button>' : ''}${S.gestao ? '<button class="btn sec" id="bPulv">📊 Pulverização</button>' : ''}${podeEst() && S.me.perfil !== 'faturamento' ? '<button class="btn sec" id="bEst">🛢️ Estoque</button>' : ''}${S.podeMeta ? '<button class="btn sec" id="bSimMetas">🎯 Metas</button>' : ''}<span class="who">${esc(S.me.nome)}</span><button class="btn sec" id="bSair">Sair</button></header>`;
+  const hdr = `<header><button type="button" class="brand home" id="bHome" title="Ir para a página inicial"><img class="lgimg" src="${LOGO_W}" alt="Larco"><span class="crm">CRM</span></button><select id="selCart" aria-label="Carteira">${opts}</select><span class="sp"></span>${S.pedLib || verTodas() ? '<button class="btn sec" id="bPed">📦 Pedidos do dia</button>' : ''}${S.gestao ? '<button class="btn sec" id="bVisitas">🚗 Visitas</button>' : ''}${S.gestao ? '<button class="btn sec" id="bPulv">📊 Pulverização</button>' : ''}${podeEst() && S.me.perfil !== 'faturamento' ? '<button class="btn sec" id="bEst">🛢️ Estoque</button>' : ''}${S.podeMeta ? '<button class="btn sec" id="bSimMetas">🎯 Metas</button>' : ''}${S.me.perfil === 'externo' ? (diaInterno() ? '<button class="btn" id="bRua" title="Voltar para o Meu dia da rua">🚗 Voltar para a rua</button>' : '<button class="btn sec" id="bDInt">📞 Dia de interno</button>') : ''}<span class="who">${esc(S.me.nome)}</span><button class="btn sec" id="bSair">Sair</button></header>`;
   if (!S.cart) { $('#app').innerHTML = hdr + telaEquipe(); ligarHeader(); ligarEquipe(); return; }
   const r = resumoAtual(); const rows = S.rows;
   const fixa = r.aceita_prospect === false;
@@ -627,13 +627,15 @@ function render() {
 function irHome() {
   clearInterval(P.timer); S.view = null; S.sel = null; S.filtro = '';
   if (S.gestao) { S.cart = null; S.tab = 'equipe'; telaCentral(); }
-  else if (S.me.perfil === 'externo') telaExterno();
+  else if (S.me.perfil === 'externo' && !diaInterno()) telaExterno();
   else { S.cart = S.carteiras[0]; S.tab = 'hoje'; abrir(); }
   window.scrollTo(0, 0);
 }
 function ligarHeader() {
   $('#bSair').onclick = sair;
   if ($('#bHome')) $('#bHome').onclick = irHome;
+  if ($('#bRua')) $('#bRua').onclick = () => setDiaInterno(false);
+  if ($('#bDInt')) $('#bDInt').onclick = () => setDiaInterno(true);
   if ($('#bPed')) $('#bPed').onclick = () => telaPedidos();
   if ($('#bSimMetas')) $('#bSimMetas').onclick = () => telaMetas();
   if ($('#bVisitas')) $('#bVisitas').onclick = () => telaVisitas();
@@ -659,7 +661,7 @@ function heroConsultor(r) {
   const frase = !meu ? `Você está vendo a carteira ${esc(S.cart)} como ${S.me.perfil==='gerente'?'gerente':'gestão'}.`
     : nHoje ? `Hoje você tem <b>${nHoje}</b> cliente${nHoje>1?'s':''} para ligar. Bora pra cima!` : 'Nenhuma pendência na fila de hoje. Que tal abrir a aba de prospects?';
   return `<section class="hc"><div class="hc-in">${AV[key] ? `<div class="hc-ph">${avImg(key)}</div>` : `<div class="hc-ph ini">${iniciais(nome)}</div>`}
-    <div class="hc-t"><p class="eyebrow">${esc(S.cart)}${S.me.perfil==='externo'?' · Externo':''}</p><h2>${meu?`${saud}, ${esc(nome)}!`:esc(nome)}</h2><p class="hsub">${frase}</p></div>
+    <div class="hc-t"><p class="eyebrow">${esc(S.cart)}${S.me.perfil==='externo'?(diaInterno()?' · Dia de interno':' · Externo'):''}</p><h2>${meu?`${saud}, ${esc(nome)}!`:esc(nome)}</h2><p class="hsub">${frase}</p></div>
     ${pct!=null?`<div class="hc-meta ${metaFase(pct)}"><span>Rumo à meta</span><b>${nf(pct,0)}%${pct >= 100 ? ' 🎉' : pct >= COMISSAO ? ' ✅' : ''}</b><div class="track t95"><i style="width:${Math.min(100,pct)}%"></i>${marca95()}</div>
       <em>${nf(r.projecao_m3)} de ${nf(r.meta_m3)} m³ projetados</em>
       <small class="m-al">${pct >= 100 ? 'Meta batida! Parabéns! 🏆' : pct >= COMISSAO ? `Passou dos ${COMISSAO}%! Faltam ${nf(r.meta_m3 - r.projecao_m3)} m³ para os 100%` : `Faltam <b>${nf(r.meta_m3 * COMISSAO/100 - r.projecao_m3)} m³</b> para os ${COMISSAO}%`}</small></div>`:''}
@@ -3354,15 +3356,21 @@ function desenharFat() {
 }
 
 /* ---------- MEU DIA DO EXTERNO (celular): rota de hoje, check-in, perto de mim ---------- */
+/* chave "Dia de interno": o externo trabalha como interno (Ligar hoje) até voltar para a rua; fica salvo no aparelho */
+const KDI = () => 'larcocrm_interno_' + (S.me && S.me.id);
+const diaInterno = () => { try { return S.me?.perfil === 'externo' && localStorage.getItem(KDI()) === '1'; } catch(e) { return false; } };
+function setDiaInterno(on) { try { on ? localStorage.setItem(KDI(), '1') : localStorage.removeItem(KDI()); } catch(e) {}
+  if (on) { S.view = null; S.tab = 'hoje'; abrir(); toast('Dia de interno: seu dia começa no Ligar hoje'); } else { S.view = null; telaExterno(); } }
 const EX = { rota:null, dia:1, ps:[], vis:{}, visMes:[], perto:null, pos:null };
 const diasEntre = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
 async function telaExterno(cart) {
   S.view = 'externo'; clearInterval(P.timer);
   if (cart) S.cart = cart; if (!S.cart) S.cart = S.carteiras[0];
   $('#app').innerHTML = `<header><button type="button" class="brand home" id="bHome" title="Meu dia"><img class="lgimg" src="${LOGO_W}" alt="Larco"><span class="crm">CRM</span></button><span class="sp"></span>
-    <button class="btn sec" id="xCart">Carteira completa</button><button class="btn sec" id="bSair">Sair</button></header><main class="ext" id="xMain"><div class="empty">Carregando seu dia…</div></main>`;
+    <button class="btn sec" id="xInt" title="Trabalhar como interno: abre direto no Ligar hoje">📞 Dia de interno</button><button class="btn sec" id="xCart">Carteira</button><button class="btn sec" id="bSair">Sair</button></header><main class="ext" id="xMain"><div class="empty">Carregando seu dia…</div></main>`;
   $('#bSair').onclick = () => { S.view = null; sair(); };
   $('#bHome').onclick = () => telaExterno();
+  $('#xInt').onclick = () => setDiaInterno(true);
   $('#xCart').onclick = () => { S.view = null; S.tab = 'hoje'; abrir(); };
   await carregarExterno();
 }
