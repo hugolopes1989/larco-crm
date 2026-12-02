@@ -303,7 +303,7 @@ main.ext{max-width:560px;margin:0 auto;padding:12px 14px 40px}.x-top h2{margin:4
 .ctile .ct-h{display:flex;justify-content:space-between;font-size:14px;color:var(--g)}.ctile .ct-h i{font-style:normal;color:var(--or)}.ctile em{display:block;font:700 24px Poppins,sans-serif;font-style:normal;color:var(--g);margin:6px 0 2px}.ctile .sub{font-size:12px}
 .mtab tr.mfat td{background:#e9f0ff;color:#1d3a6e}
 .creg td.cok{color:var(--ok);font-weight:700}.creg td.cwarn{color:#b7791f;font-weight:700}.creg td.cbad{color:var(--coral);font-weight:700}.creg tr.ctot td{font-weight:700;border-top:2px solid var(--line)}
-.cplan td small{display:block;font-size:11px;color:var(--mut);font-weight:500}.cplan td small.atr{color:var(--coral);font-weight:700}.cplan td small.ok{color:var(--ok);font-weight:700}.cplan tr.csug td{background:#fff6ec}.cplan tr.clib td{background:#f3f6ff}
+.ptab td small[data-ev]{display:block;font-size:11px;color:var(--mut)}.ptab td small[data-ev].atr{color:var(--coral);font-weight:700}.cplan td small{display:block;font-size:11px;color:var(--mut);font-weight:500}.cplan td small.atr{color:var(--coral);font-weight:700}.cplan td small.ok{color:var(--ok);font-weight:700}.cplan tr.csug td{background:#fff6ec}.cplan tr.clib td{background:#f3f6ff}
 .pu-regs{display:flex;gap:8px;flex-wrap:wrap}.pu .chip,.pu-regs .chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:7px 16px;font:600 14px Inter,sans-serif;cursor:pointer;color:var(--g)}.pu-regs .chip.on{background:var(--g);color:#fff;border-color:var(--g)}
 .pu-kpis,.atq-ind{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px}.pu-kpis>div,.atq-ind>div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
 .pu-kpis span,.atq-ind span,.pu-ind span{display:block;font-size:12px;color:var(--mut)}.pu-kpis b,.atq-ind b{font:700 22px Poppins,sans-serif;color:var(--g)}.pu-kpis small,.atq-ind small,.pu-ind small{font:500 12px Inter,sans-serif;color:var(--mut)}.pu-kpis em,.pu-ind em{display:block;font-style:normal;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -3117,32 +3117,48 @@ async function abrirCota() {
   const vC = (t,g) => { const c = cot.find(x => x.terminal_id === t && x.grupo === g); return c ? nf(c.litros) : ''; };
   const vR = (c, g) => { const r = res.find(x => x.carteira === c && x.grupo === g); const s = sug.find(x => x.carteira === c && x.grupo === g); return r ? (+r.litros ? nf(r.litros) : '') : s ? nf(s.litros) : ''; };
   const sR = (c, g) => { const s = sug.find(x => x.carteira === c && x.grupo === g); return s ? nf(s.litros) : '0'; };
-  let PL = null; try { PL = await rpc('cota_planejamento', {p_data:P.data, p_filial:P.fil}); } catch(e) {}
+  let PL = null, EP = null;
+  try { [PL, EP] = await Promise.all([rpc('cota_planejamento', {p_data:P.data, p_filial:P.fil}).catch(() => null), rpc('estoque_painel', {p_data:P.data, p_filial:P.fil}).catch(() => null)]); } catch(e) {}
+  // estoque em produto final que dá para vender hoje, por terminal (litros): gasolina C = 68% A + 32% anidro; diesel B = 85% A + 15% B100 (B100 dividido entre S10 e S500); etanol = hidratado. Margem de 30 m³ por produto e terminal.
+  const MARG = 30000, EV = {};
+  (EP && EP.itens || []).forEach(i => { if (i.estoque == null) return; (EV[i.terminal_id] = EV[i.terminal_id] || {})[i.produto] = Math.max(+i.estoque, 0); });
+  const vendT = {}; Object.entries(EV).forEach(([t, e]) => { const v = {};
+    const gc = [e.GAA != null ? e.GAA / 0.68 : null, e.ANI != null ? e.ANI / 0.32 : null].filter(x => x != null); if (gc.length) v.GAS = Math.min(...gc);
+    if (e.HID != null) v.ETA = e.HID;
+    let s10 = e.S10A != null ? e.S10A / 0.85 : null, s500 = e.S500A != null ? e.S500A / 0.85 : null;
+    if (e.B100 != null && (s10 || 0) + (s500 || 0) > e.B100 / 0.15) { const k = (e.B100 / 0.15) / ((s10 || 0) + (s500 || 0)); if (s10 != null) s10 *= k; if (s500 != null) s500 *= k; }
+    if (s10 != null) v.S10 = s10; if (s500 != null) v.S500 = s500;
+    Object.keys(v).forEach(g => v[g] = Math.max(Math.floor((v[g] - MARG) / 1000) * 1000, 0)); vendT[t] = v; });
+  const tsG = g => ts.filter(t => t.grupos.includes(g)), semEst = g => tsG(g).filter(t => !(vendT[t.id] && vendT[t.id][g] != null));
+  const estSoma = g => { const L = tsG(g).filter(t => vendT[t.id] && vendT[t.id][g] != null).map(t => vendT[t.id][g]); return L.length ? L.reduce((a, b) => a + b, 0) : null; };
+  const estG = g => semEst(g).length ? null : estSoma(g); // terminal sem controle de estoque (ex.: usina) não limita a cota
   const plG = g => (PL && PL.grupos || []).find(x => x.grupo === g) || {};
-  const plSug = g => { const x = plG(g); return Math.max(+x.planejada || 0, +x.performance || 0); };
+  const plSug = g => { const x = plG(g), pf = +x.performance || +x.planejada || 0, e = estG(g); return e == null ? pf : Math.min(pf, e); };
   const m3c = l => { const v = (+l || 0) / 1000; return nf(v, v && v < 10 ? 1 : 0); }; const nd = x => nf(x, +x % 1 ? 1 : 0);
   const planTab = PL ? `<h3 style="margin-top:4px">Planejamento do dia</h3><div class="scroll"><table class="ptab cplan"><thead><tr><th>m³</th>${gs.map(g => `<th class="r">${GR[g]}</th>`).join('')}</tr></thead><tbody>
-    <tr><td>Meta do mês da filial</td>${gs.map(g => `<td class="r">${m3c(plG(g).meta)}</td>`).join('')}</tr>
-    <tr><td>Vendido até ontem</td>${gs.map(g => { const x = plG(g); return `<td class="r">${m3c(x.vendido)}${+x.meta ? `<small> ${nf(100 * x.vendido / x.meta, 0)}%</small>` : ''}</td>`; }).join('')}</tr>
-    <tr><td>Cota planejada <small>meta ÷ ${nd(PL.dias_mes)} dias úteis</small></td>${gs.map(g => `<td class="r">${m3c(plG(g).planejada)}</td>`).join('')}</tr>
-    <tr><td>Meta de performance <small>o que falta ÷ ${nd(PL.dias_rest)} dias úteis restantes</small></td>${gs.map(g => `<td class="r">${m3c(plG(g).performance)}</td>`).join('')}</tr>
-    <tr class="csug"><td><b>Cota sugerida para hoje</b></td>${gs.map(g => { const x = plG(g), at = (+x.performance || 0) > (+x.planejada || 0) * 1.005;
-      return `<td class="r"><b>${m3c(plSug(g))}</b><small class="${at ? 'atr' : 'ok'}">${!+x.meta ? 'sem meta' : at ? '▲ atrasado: aumentar' : '✓ no ritmo: manter'}</small></td>`; }).join('')}</tr>
+    <tr><td>Cota do planejamento <small>meta ÷ ${nd(PL.dias_mes)} dias úteis</small></td>${gs.map(g => `<td class="r">${m3c(plG(g).planejada)}</td>`).join('')}</tr>
+    <tr><td>Cota com performance <small>o que falta da meta ÷ ${nd(PL.dias_rest)} dias úteis restantes</small></td>${gs.map(g => { const x = plG(g), pf = +x.performance || 0, pl = +x.planejada || 0;
+      const k = !+x.meta ? '' : pf > pl * 1.005 ? '<small class="atr">▲ atrasado: sobe</small>' : pf < pl * 0.995 ? '<small class="ok">▼ adiantado: desce</small>' : '<small class="ok">= no ritmo</small>';
+      return `<td class="r">${m3c(pf)}${k}<small>vendido ${+x.meta ? nf(100 * (+x.vendido || 0) / x.meta, 0) : 0}% da meta</small></td>`; }).join('')}</tr>
+    <tr><td>Estoque para vender hoje <small>estoque agora em produto final − 30 m³ de margem por terminal</small></td>${gs.map(g => { const e = estSoma(g), sem = semEst(g); return `<td class="r">${e == null ? '<small>sem estoque lançado</small>' : m3c(e)}${e != null && sem.length ? `<small>+ ${sem.map(t => esc(t.nome)).join(', ')} sem controle</small>` : ''}</td>`; }).join('')}</tr>
+    <tr class="csug"><td><b>Cota sugerida para hoje</b><small>o menor entre performance e estoque</small></td>${gs.map(g => { const x = plG(g), e = estG(g), pf = +x.performance || +x.planejada || 0, lim = e != null && e < pf;
+      return `<td class="r"><b>${m3c(plSug(g))}</b><small class="${lim ? 'atr' : 'ok'}">${!+x.meta ? 'sem meta' : lim ? '⚠ limitado pelo estoque' : e == null ? (estSoma(g) != null ? '✓ pela performance (usina sem controle)' : 'sem estoque: pela performance') : '✓ pela performance'}</small></td>`; }).join('')}</tr>
     <tr class="clib"><td>Cota que você está liberando</td>${gs.map(g => `<td class="r" data-lib="${g}">–</td>`).join('')}</tr>
-    </tbody></table></div><p class="sub">Atrasado: a meta de performance passa a planejada, então a sugestão sobe para recuperar o ritmo. No ritmo ou adiantado: mantém a planejada. Vendido = pedidos confirmados da filial no mês até ontem. Sábado vale meio dia.</p>` : '';
+    </tbody></table></div><p class="sub">Performance: atrasado, a cota sobe para recuperar o ritmo; adiantado, desce. Estoque: a abertura e os lançamentos da base até agora (gasolina C = 68% A + 32% anidro; diesel B = 85% A + 15% B100). Os pedidos de hoje já lançados contam dentro da cota. Sábado vale meio dia.</p>` : '';
   const d = document.createElement('div'); d.className = 'modal';
   d.innerHTML = `<div class="mbox" style="width:min(820px,100%)"><h3>Cota da manhã · ${esc(fil.nome)} · ${dt(P.data)}</h3><p class="sub">Litros disponíveis por terminal. ${esc(origem)}</p>${planTab}<h3 style="margin-top:14px">Cota por terminal <small class="sub">litros</small></h3>
     <div class="scroll"><table class="ptab"><thead><tr><th>Terminal</th>${gs.map(g => `<th class="r">${GR[g]}</th>`).join('')}</tr></thead><tbody>
-    ${ts.map(t => `<tr><td><b>${esc(t.nome)}</b></td>${gs.map(g => t.grupos.includes(g) ? `<td class="r"><input class="mi" inputmode="numeric" data-t="${t.id}" data-g="${g}" value="${vC(t.id,g)}"></td>` : '<td class="r mut">—</td>').join('')}</tr>`).join('')}
+    ${ts.map(t => `<tr><td><b>${esc(t.nome)}</b></td>${gs.map(g => t.grupos.includes(g) ? `<td class="r"><input class="mi" inputmode="numeric" data-t="${t.id}" data-g="${g}" value="${vC(t.id,g)}">${vendT[t.id] && vendT[t.id][g] != null ? `<small data-ev="${t.id}|${g}">estoque p/ vender ${nf(vendT[t.id][g])}</small>` : ''}</td>` : '<td class="r mut">—</td>').join('')}</tr>`).join('')}
     </tbody></table></div>
     <h3 style="margin-top:14px">Reserva das bandeiras por carteira <small class="sub">vale até 14:00</small></h3>
     ${rcarts.length ? `<div class="scroll"><table class="ptab"><thead><tr><th>Carteira</th>${gs.map(g => `<th class="r">${GR[g]}</th>`).join('')}</tr></thead><tbody>${rcarts.map(c => `<tr class="rb"><td><b>${esc(c)}</b></td>${gs.map(g => `<td class="r"><input class="mi" inputmode="numeric" data-rc="${esc(c)}" data-r="${g}" value="${vR(c, g)}"><small>sugestão ${sR(c, g)}</small></td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<div class="empty">Nenhuma carteira com cliente bandeira comprando nesta filial neste dia da semana.</div>'}
     <p class="sub">A sugestão é a média do que os clientes bandeira Larco de cada carteira compraram nas últimas 8 ${esc(dsem)}s nesta filial, arredondada para cima. Cada carteira só usa a própria reserva; às 14:00 a sobra volta para todos.</p>
     <div class="mact"><button class="btn sec" id="cX">Cancelar</button><button class="btn" id="cOk">Salvar e liberar cota</button></div></div>`;
   document.body.appendChild(d);
-  const somaLib = () => gs.forEach(g => { const td = d.querySelector(`td[data-lib="${g}"]`); if (!td) return;
+  const avisoT = () => d.querySelectorAll('[data-ev]').forEach(sm => { const [t, g] = sm.dataset.ev.split('|'); const i = d.querySelector(`input[data-t="${t}"][data-g="${g}"]`); sm.classList.toggle('atr', +(i.value || '').replace(/\D/g, '') > vendT[t][g]); });
+  const somaLib = () => { avisoT(); gs.forEach(g => { const td = d.querySelector(`td[data-lib="${g}"]`); if (!td) return;
     const l = [...d.querySelectorAll(`input[data-t][data-g="${g}"]`)].reduce((a, i) => a + +(i.value || '').replace(/\D/g, ''), 0), sg = plSug(g);
-    td.innerHTML = `${m3c(l)}${sg ? `<small class="${l >= sg * 0.995 ? 'ok' : 'atr'}">${l >= sg * 0.995 ? '✓ cobre a sugerida' : `faltam ${m3c(sg - l)}`}</small>` : ''}`; });
+    td.innerHTML = `${m3c(l)}${sg ? `<small class="${l >= sg * 0.995 ? 'ok' : 'atr'}">${l >= sg * 0.995 ? '✓ cobre a sugerida' : `faltam ${m3c(sg - l)}`}</small>` : ''}`; }); };
   d.querySelectorAll('input.mi').forEach(i => i.oninput = () => { i.value = i.value.replace(/\D/g,'').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); somaLib(); });
   somaLib();
   d.querySelector('#cX').onclick = () => d.remove();
