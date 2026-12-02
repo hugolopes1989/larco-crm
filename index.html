@@ -3590,7 +3590,8 @@ async function telaCentral() {
 async function carregarCentral(silencioso) {
   const d = iso(hojeSP());
   try {
-    [C.D, C.G, C.F] = await Promise.all([rpc('central_resumo', {p_data:d}), rpc('monitor_vendas', {p_data:d}).catch(() => null), rpc('faturado_dia', {p_data:d}).catch(() => null)]);
+    [C.D, C.G, C.F] = await Promise.all([rpc('central_resumo', {p_data:d}), rpc('monitor_vendas', {p_data:d}).catch(() => null), rpc('faturado_dia', {p_data:d}).catch(() => null),
+      rpc('performance_filiais', {p_data:d}).catch(() => null)]).then(r => { C.P = r[3]; return r.slice(0, 3); });
   } catch(e) { if (!silencioso) $('#cMain').innerHTML = `<div class="empty">Não foi possível carregar a Central. ${esc(errTxt(e))}</div>`; return; }
   if (S.view === 'central') desenharCentral();
 }
@@ -3640,7 +3641,8 @@ function desenharCentral() {
       <div class="scroll"><table class="ptab creg"><thead><tr><th>Região</th><th class="r">Vendido (m³)</th><th class="r">Meta (m³)</th><th class="r">% da meta</th><th class="r">Rumo (m³)</th><th class="r">Rumo %</th></tr></thead><tbody>
       ${R.map(r => { const ru = rumo(+r.vendido); return `<tr><td><b>${esc(r.regiao)}</b></td><td class="r">${nf(r.vendido)}</td><td class="r">${nf(r.meta)}</td><td class="r">${+r.meta ? nf(100 * r.vendido / r.meta, 0) + '%' : '–'}</td><td class="r">${ru == null ? '–' : nf(ru)}</td><td class="r ${ru != null && +r.meta ? (ru >= r.meta ? 'cok' : ru >= 0.95 * r.meta ? 'cwarn' : 'cbad') : ''}">${ru != null && +r.meta ? nf(100 * ru / r.meta, 0) + '%' : '–'}</td></tr>`; }).join('')}
       <tr class="ctot"><td>Total</td><td class="r">${nf(totVend)}</td><td class="r">${nf(totMeta)}</td><td class="r">${totMeta ? nf(100 * totVend / totMeta, 0) + '%' : '–'}</td><td class="r">${rumo(totVend) == null ? '–' : nf(rumo(totVend))}</td><td class="r">${rumo(totVend) != null && totMeta ? nf(100 * rumo(totVend) / totMeta, 0) + '%' : '–'}</td></tr>
-      </tbody></table></div></section>`;
+      </tbody></table></div></section>${perfHtml(C.P)}`;
+  document.querySelectorAll('#cMain .pf-row').forEach(r => r.onclick = () => { P.perfAb = P.perfAb || new Set(); const f = r.dataset.f; P.perfAb.has(f) ? P.perfAb.delete(f) : P.perfAb.add(f); document.querySelectorAll(`#cMain .pf-sub[data-f="${f}"]`).forEach(x => x.hidden = !P.perfAb.has(f)); r.classList.toggle('pf-on', P.perfAb.has(f)); r.querySelector('.pf-car').textContent = P.perfAb.has(f) ? '▾' : '▸'; });
   document.querySelectorAll('#cMain [data-o]').forEach(b => b.onclick = () => { if (b.dataset.o === 'est' && !podeEst()) return; if (b.dataset.o === 'metas' && !S.podeMeta) return; cIr(b.dataset.o); });
   $('#cPedG').onclick = () => cIr('ped');
   document.querySelectorAll('#cMain .mcard').forEach(b => b.onclick = () => cIr('ped', b.dataset.f));
