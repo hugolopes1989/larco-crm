@@ -284,6 +284,11 @@ main.eq.ped{margin-top:16px}
 .emp-st{display:inline-block;border-radius:999px;padding:2px 9px;font:600 12px Inter,sans-serif;background:#fdecea;color:#b32a22}.emp-st.parcial{background:#fff1e3;color:#a85500}.emp-st.devolvido{background:#e3f5ea;color:#1a7f45}.emp-st.cancelado{background:#eef1f7;color:var(--mut)}
 .emp-tp{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}.emp-tp .chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font:600 13px Inter,sans-serif;cursor:pointer;color:var(--g)}.emp-tp .chip.on{background:var(--g);color:#fff;border-color:var(--g)}
 .est-m label{display:block;margin:8px 0;font-size:13px;color:var(--mut)}.est-m label input:not(.est-in),.est-m label select{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;font:14px Inter,sans-serif}.est-m label .est-in{display:block;width:100%;box-sizing:border-box;margin-top:4px}.emp-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.perf{margin-top:14px}.pf-kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:4px 0 12px}.pf-kp div{border:1px solid var(--line);border-radius:12px;padding:9px 13px;background:#fff}.pf-kp span{display:block;font-size:12px;color:var(--mut)}.pf-kp b{font:800 21px Poppins,sans-serif;color:var(--g);margin-right:5px}.pf-kp em{font-style:normal;font-size:12px;color:var(--mut)}
+.pf-tab td{white-space:nowrap}.pf-tab td small{display:block;font-size:11.5px;color:var(--mut)}.pf-pos,.pf-kp b.pf-pos{color:#1a9a50!important}.pf-neg,.pf-kp b.pf-neg{color:#d23c30!important}
+.pf-bar{position:relative;display:inline-block;vertical-align:middle;width:170px;height:9px;background:#eef1f7;border-radius:6px;margin-right:8px}.pf-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px}.pf-bar s{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--g)}
+.pf-row{cursor:pointer}.pf-row:hover td{background:#f6f8fc}.pf-car{display:inline-block;width:16px;color:var(--mut)}.pf-tag{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;margin-left:6px}.pf-tag.a{background:#fdecea;color:#b32a22}.pf-tag.o{background:#e3f5ea;color:#1a7f45}
+.pf-sub td{background:#fafbfe;font-size:13px}.pf-sub td:first-child{padding-left:34px;color:var(--mut)}.pf-sub .pf-bar{width:130px;height:7px}.pf-tot td{font-weight:800;background:#f6f8fc;border-top:1.5px solid var(--line)}
 .mdia{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;max-width:1320px;margin:0 auto 10px;padding:8px max(3vw,14px);font-size:13.5px;color:var(--ink)}.mdia>span{white-space:nowrap}.mdia b{color:var(--g)}.mdia .md-t{background:var(--g);color:#fff;border-radius:8px;padding:2px 9px;font-size:12.5px}.mdia .md-al b,.mdia .md-al{color:#b7791f}.mdia b.pos{color:var(--coral)}.mdia b.ok{color:var(--ok)}.mdia .md-r{margin-left:auto}
 .hchips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.hchips .chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font:600 13px Inter,sans-serif;cursor:pointer;color:var(--g)}.hchips .chip.on{background:var(--g);color:#fff;border-color:var(--g)}
 .tag.r{background:#e9f0ff;color:#1d3a6e}.tag.v{background:#fdecea;color:#b32a22}.tag.o{background:#fff1e3;color:#a85500}
@@ -3652,9 +3657,38 @@ function ligarSegModo() {
 }
 async function atualizarPed() { if (P.modo === 'geral') await carregarGeral(); else await carregarPed(); }
 async function carregarGeral() {
-  [P.geral, P.fat] = await Promise.all([rpc('monitor_vendas', {p_data:P.data}), rpc('faturado_dia', {p_data:P.data}).catch(() => null)]);
+  const kp = P.data + '|' + Math.floor(Date.now() / 300000);
+  [P.geral, P.fat, P.perf] = await Promise.all([rpc('monitor_vendas', {p_data:P.data}), rpc('faturado_dia', {p_data:P.data}).catch(() => null),
+    P.perfK === kp ? P.perf : rpc('performance_filiais', {p_data:P.data}).catch(() => null)]); P.perfK = kp;
   await carregarAlerta();
   desenharGeral();
+}
+/* performance do mês por filial: meta planejada, faturamento ideal (meta × dias úteis passados ÷ dias do mês) e realizado (SICOF faturado até ontem) */
+function perfHtml(D) {
+  if (!D || !D.filiais || !D.filiais.length) return '';
+  const m3 = l => nf((+l || 0) / 1000, (+l || 0) % 1000 && (+l || 0) < 10000 ? 1 : 0);
+  const ab = P.perfAb || new Set(), F = {};
+  D.filiais.forEach(x => { const f = F[x.filial] = F[x.filial] || {filial:x.filial, nome:NOME_PAINEL[x.filial] || x.nome, meta:0, ideal:0, real:0, gs:[]}; f.meta += +x.meta; f.ideal += +x.ideal; f.real += +x.real; f.gs.push(x); });
+  const tot = Object.values(F).reduce((t, f) => ({meta:t.meta + f.meta, ideal:t.ideal + f.ideal, real:t.real + f.real}), {meta:0, ideal:0, real:0});
+  const pc = x => x.ideal ? x.real / x.ideal : null;
+  const bar = x => { const p = pc(x); if (p == null) return '<span class="mut">—</span>'; const w = Math.min(p / 1.6, 1) * 100;
+    return `<span class="pf-bar"><i style="width:${w}%;background:${p >= 1 ? '#1fa65a' : '#e2413b'}"></i><s style="left:${100 / 1.6}%"></s></span>${nf(p * 100, 0)}%`; };
+  const av = x => { const p = pc(x); if (p == null) return '—'; const dv = x.real - x.ideal;
+    return `<b class="${p >= 1 ? 'pf-pos' : 'pf-neg'}">${p >= 1 ? '+' : '−'}${nf(Math.abs(p - 1) * 100, 0)}%</b><small>${dv >= 0 ? '+' : '−'}${m3(Math.abs(dv))} m³</small>`; };
+  const linha = (x, nome, cls, extra) => `<tr class="${cls}" ${extra || ''}><td>${nome}</td><td class="r">${m3(x.meta)}</td><td class="r">${m3(x.ideal)}</td><td class="r"><b>${m3(x.real)}</b></td><td class="r">${bar(x)}</td><td class="r">${av(x)}</td></tr>`;
+  const fs = Object.values(F).sort((a, b) => (pc(b) ?? -1) - (pc(a) ?? -1));
+  const pt = pc(tot), ate = D.ate ? dt(D.ate).slice(0, 5) : null;
+  return `<section class="blk perf"><div class="bh"><div><h3>Performance do mês por filial · ${new Date(D.data + 'T12:00:00').toLocaleDateString('pt-BR', {month:'long'}).replace(/^./, c => c.toUpperCase())}</h3>
+    <p class="sub">${ate ? `Faturado até ${ate}` : 'Ainda sem faturamento no mês'} · ${nf(D.dias_ate, D.dias_ate % 1 ? 1 : 0)} de ${nf(D.dias_mes)} dias úteis · m³ · clique na filial para ver por produto</p></div></div>
+    <div class="pf-kp"><div><span>Meta planejada</span><b>${m3(tot.meta)}</b><em>m³ no mês</em></div><div><span>Faturamento ideal até ontem</span><b>${m3(tot.ideal)}</b><em>meta × dias úteis passados</em></div>
+      <div><span>Faturamento realizado</span><b>${m3(tot.real)}</b><em>${tot.meta ? nf(100 * tot.real / tot.meta, 1) : 0}% da meta</em></div>
+      <div><span>Avanço / atraso</span><b class="${pt == null ? '' : pt >= 1 ? 'pf-pos' : 'pf-neg'}">${pt == null ? '—' : `${pt >= 1 ? '+' : '−'}${nf(Math.abs(pt - 1) * 100, 0)}%`}</b><em>${pt == null ? '' : `${tot.real >= tot.ideal ? '+' : '−'}${m3(Math.abs(tot.real - tot.ideal))} m³ do ideal`}</em></div></div>
+    <div class="scroll"><table class="ptab pf-tab"><thead><tr><th>Filial</th><th class="r">Meta planejada</th><th class="r">Faturamento ideal</th><th class="r">Faturamento realizado</th><th class="r">Realizado ÷ ideal</th><th class="r">Avanço / atraso</th></tr></thead><tbody>
+    ${fs.map(f => { const p = pc(f), o = ab.has(f.filial);
+      return linha(f, `<span class="pf-car">${o ? '▾' : '▸'}</span><b>${esc(f.nome)}</b>${p == null ? '' : p >= 1 ? '<span class="pf-tag o">à frente</span>' : '<span class="pf-tag a">atrasada</span>'}`, 'pf-row' + (o ? ' pf-on' : ''), `data-f="${f.filial}" tabindex="0"`)
+        + ['GAS','ETA','S10','S500'].map(g => f.gs.find(x => x.grupo === g)).filter(Boolean).map(x => linha({meta:+x.meta, ideal:+x.ideal, real:+x.real}, GR[x.grupo], 'pf-sub', `data-f="${f.filial}" ${o ? '' : 'hidden'}`)).join(''); }).join('')}
+    ${linha(tot, '<b>Total</b>', 'pf-tot')}</tbody></table></div>
+    <p class="sub">Ideal = meta do mês × dias úteis já passados ÷ dias úteis do mês (sábado vale meio dia). Realizado = faturado no SICOF até ontem. A linha escura na barra marca o ideal (100%).</p></section>`;
 }
 /* cartões do monitoramento (Pedidos do dia · Visão geral e Central): Meta Dia Plan, cota, lançado, faturado, saldo e % da meta */
 function monitorHtml(L, FAT) {
@@ -3703,8 +3737,9 @@ function desenharGeral() {
       ${MH.strip}
       ${alertaGestao(null)}
       ${MH.grid}
-    </section></main>`;
+    </section>${perfHtml(P.perf)}</main>`;
   ligarHdrPed(); ligarSegModo();
+  document.querySelectorAll('.pf-row').forEach(r => r.onclick = () => { P.perfAb = P.perfAb || new Set(); const f = r.dataset.f; P.perfAb.has(f) ? P.perfAb.delete(f) : P.perfAb.add(f); document.querySelectorAll(`.pf-sub[data-f="${f}"]`).forEach(x => x.hidden = !P.perfAb.has(f)); r.classList.toggle('pf-on', P.perfAb.has(f)); r.querySelector('.pf-car').textContent = P.perfAb.has(f) ? '▾' : '▸'; });
   $('#pData').onchange = async e => { if (!e.target.value) return; P.data = e.target.value; await atualizarPed(); };
   if ($('#bMeta')) $('#bMeta').onclick = abrirMeta;
   if ($('#bMetasMes')) $('#bMetasMes').onclick = () => abrirMetasMes();
