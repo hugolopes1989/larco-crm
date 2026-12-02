@@ -278,6 +278,12 @@ th.mf-in,td.mf-in{background:#fff8ef}
 .ptab tr.rb td{background:#fff6e6}
 main.eq.ped{margin-top:16px}
 
+.est-emp .emp-h{display:flex;align-items:center;justify-content:space-between;background:#e8833a;color:#fff;margin:-14px -16px 12px;padding:12px 16px;border-radius:15px 15px 0 0}.est-emp{margin-bottom:12px}.est-emp .emp-h h3{color:#fff;margin:0}.est-emp .emp-h .btn{background:#fff;color:#c4621c;border-color:#fff}
+.emp-g{margin-bottom:12px}.emp-gh{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;justify-content:space-between;margin:4px 0 6px}.emp-gh>b{color:var(--g)}.emp-gh span{font-size:12.5px;color:var(--mut)}.emp-gh span b{color:var(--ink)}
+.emp-tab{table-layout:fixed;width:100%}.emp-tab th:nth-child(1){width:34%}.emp-tab th:nth-child(2){width:24%}.emp-tab th:nth-child(3){width:14%}.emp-tab td small{display:block;font-size:11.5px;color:var(--mut)}.emp-tab tr.clk{cursor:pointer}.emp-tab tr.clk:hover td{background:#f6f8fc}.emp-tab tr.st-devolvido td,.emp-tab tr.st-cancelado td{opacity:.6}
+.emp-st{display:inline-block;border-radius:999px;padding:2px 9px;font:600 12px Inter,sans-serif;background:#fdecea;color:#b32a22}.emp-st.parcial{background:#fff1e3;color:#a85500}.emp-st.devolvido{background:#e3f5ea;color:#1a7f45}.emp-st.cancelado{background:#eef1f7;color:var(--mut)}
+.emp-tp{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}.emp-tp .chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font:600 13px Inter,sans-serif;cursor:pointer;color:var(--g)}.emp-tp .chip.on{background:var(--g);color:#fff;border-color:var(--g)}
+.est-m label{display:block;margin:8px 0;font-size:13px;color:var(--mut)}.est-m label input:not(.est-in),.est-m label select{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;font:14px Inter,sans-serif}.est-m label .est-in{display:block;width:100%;box-sizing:border-box;margin-top:4px}.emp-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .mdia{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;max-width:1320px;margin:0 auto 10px;padding:8px max(3vw,14px);font-size:13.5px;color:var(--ink)}.mdia>span{white-space:nowrap}.mdia b{color:var(--g)}.mdia .md-t{background:var(--g);color:#fff;border-radius:8px;padding:2px 9px;font-size:12.5px}.mdia .md-al b,.mdia .md-al{color:#b7791f}.mdia b.pos{color:var(--coral)}.mdia b.ok{color:var(--ok)}.mdia .md-r{margin-left:auto}
 .hchips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.hchips .chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font:600 13px Inter,sans-serif;cursor:pointer;color:var(--g)}.hchips .chip.on{background:var(--g);color:#fff;border-color:var(--g)}
 .tag.r{background:#e9f0ff;color:#1d3a6e}.tag.v{background:#fdecea;color:#b32a22}.tag.o{background:#fff1e3;color:#a85500}
@@ -1935,7 +1941,9 @@ async function telaEstoque(volta) {
 }
 async function carregarEst() {
   const m = $('#estMain'); if (!m) return;
-  try { EST.D = await rpc('estoque_painel', {p_data: EST.data, p_filial: EST.fil}); }
+  const tids = EST.terms.filter(t => t.filial === EST.fil).map(t => t.id); const d30 = new Date(hojeSP()); d30.setDate(d30.getDate() - 30);
+  try { [EST.D, EST.emp] = await Promise.all([rpc('estoque_painel', {p_data: EST.data, p_filial: EST.fil}),
+      tids.length ? api(`estoque_emprestimos?terminal_id=in.(${tids.join(',')})&or=(status.in.(aberto,parcial),atualizado_em.gte.${iso(d30)})&order=data.desc,id.desc`).catch(() => []) : []]); }
   catch(e) { m.innerHTML = `<div class="empty">Não consegui carregar o estoque: ${esc(e.message||'')}</div>`; return; }
   desenharEst();
 }
@@ -1956,6 +1964,7 @@ function desenharEst() {
       <ul>${alertas.map(a => `<li><b>${esc(nomeT(a.terminal_id))} · ${EST_PN[a.produto]}</b>: ${a.disponivel < 0 ? `faltam <b>${m3(-a.disponivel)} m³</b>` : `sobram só <b>${m3(a.disponivel)} m³</b>`} depois dos pedidos</li>`).join('')}</ul></div>` : ''}
     ${cartaoDisp(terms, its)}
     ${terms.map(t => cartaoEstT(t, its.filter(i => i.terminal_id === t.id), hoje)).join('')}
+    ${cartaoEmp()}
     <section class="card est-movs"><h3>Lançamentos de ${dt(EST.data)}</h3>
       ${movs.length ? `<table class="ptab"><thead><tr><th>Hora</th><th>Terminal</th><th>Produto</th><th>Tipo</th><th class="r">m³</th><th>Obs.</th><th>Quem</th><th></th></tr></thead><tbody>
         ${movs.map(v => { const tp = EST_TIPO[v.tipo] || [v.tipo,'']; const sinal = tp[1] === 'sai' ? '−' : tp[1] === 'aju' ? (v.litros >= 0 ? '+' : '−') : tp[1] === 'ent' ? '+' : '';
@@ -1973,10 +1982,58 @@ function desenharEst() {
   m.querySelectorAll('[data-abs]').forEach(b => b.onclick = () => salvarAbertura(+b.dataset.abs));
   m.querySelectorAll('[data-lastro]').forEach(b => b.onclick = () => modalLastro(+b.dataset.lastro));
   m.querySelectorAll('[data-transito]').forEach(b => b.onclick = () => modalTransito(+b.dataset.transito));
+  m.querySelectorAll('[data-emp]').forEach(b => b.onclick = () => modalEmp(b.dataset.emp === 'novo' ? null : EST.emp.find(e => e.id === +b.dataset.emp)));
   m.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
     if (!confirm('Excluir este lançamento?')) return;
     try { await rpc('estoque_excluir', {p_id: +b.dataset.del}); toast('Lançamento excluído.'); carregarEst(); } catch(e) { toast(e.message || 'Não deu para excluir.'); } });
   m.querySelectorAll('.est-ab input').forEach(mascM3);
+}
+/* Empréstimos de produto com outras companhias: o que recebemos (a devolver) e o que cedemos (a receber) */
+const EMP_ST = {aberto:'Em aberto', parcial:'Parcial', devolvido:'Devolvido', cancelado:'Cancelado'};
+function cartaoEmp() {
+  const L = EST.emp || [], nomeT = id => (EST.terms.find(t => t.id === id) || {}).nome || '';
+  const variosT = EST.terms.filter(t => t.filial === EST.fil).length > 1;
+  const bloco = (tipo, tit, vazio) => { const xs = L.filter(e => e.tipo === tipo);
+    const aberto = {}; xs.filter(e => ['aberto','parcial'].includes(e.status)).forEach(e => aberto[e.produto] = (aberto[e.produto] || 0) + (+e.litros - +e.devolvido));
+    const tot = Object.entries(aberto).map(([p, v]) => `${EST_PN[p] || p} <b>${m3(v)} m³</b>`).join(' · ');
+    return `<div class="emp-g"><div class="emp-gh"><b>${tit}</b>${tot ? `<span>em aberto: ${tot}</span>` : ''}</div>
+      ${xs.length ? `<table class="ptab emp-tab"><thead><tr><th>Cia</th><th>Produto</th><th class="r">Volume</th><th>Status</th></tr></thead><tbody>
+        ${xs.map(e => { const falta = +e.litros - +e.devolvido;
+          return `<tr class="${podeEst() ? 'clk' : ''} st-${e.status}" ${podeEst() ? `data-emp="${e.id}" tabindex="0" title="Atualizar este empréstimo"` : ''}><td><b>${esc(e.cia)}</b><small>${dt(e.data)}${variosT ? ' · ' + esc(nomeT(e.terminal_id)) : ''}</small></td><td>${EST_PN[e.produto] || esc(e.produto)}</td>
+            <td class="r">${m3(e.litros)} m³</td><td><span class="emp-st ${e.status}">${EMP_ST[e.status]}</span>${e.status === 'parcial' ? `<small>${tipo === 'recebido' ? 'falta devolver' : 'falta receber'} ${m3(falta)} m³</small>` : ''}${e.obs ? `<small>${esc(e.obs)}</small>` : ''}</td></tr>`; }).join('')}</tbody></table>`
+        : `<p class="sub">${vazio}</p>`}</div>`; };
+  return `<section class="card est-emp"><div class="emp-h"><h3>Empréstimos</h3>${podeEst() ? '<button class="btn sm" data-emp="novo">+ Empréstimo</button>' : ''}</div>
+    ${bloco('recebido', 'Recebemos · a devolver', 'Nenhum empréstimo recebido em aberto.')}${bloco('cedido', 'Cedemos · a receber', 'Nenhum empréstimo cedido em aberto.')}
+    <p class="sub est-nota">Controle do que está emprestado. A entrada ou saída física do produto continua sendo lançada no terminal (🤝 Empréstimo recebido / ↗️ concedido). Devolvidos ficam aqui por 30 dias.</p></section>`;
+}
+function modalEmp(e) {
+  const ts = EST.terms.filter(t => t.filial === EST.fil), prods = [...new Set((EST.D.itens || []).map(i => i.produto))];
+  const st = {tipo: e ? e.tipo : 'recebido'};
+  const d = document.createElement('div'); d.className = 'modal';
+  d.innerHTML = `<div class="mbox est-m"><h3>${e ? 'Atualizar empréstimo' : 'Novo empréstimo'}</h3>
+    <div class="emp-tp"><button type="button" class="chip" data-t="recebido">🤝 Recebemos de outra cia</button><button type="button" class="chip" data-t="cedido">↗️ Cedemos para outra cia</button></div>
+    <label>Companhia<input id="eCia" maxlength="60" value="${esc(e ? e.cia : '')}" placeholder="Ex.: Petrobras, Vibra, Ipiranga"></label>
+    ${ts.length > 1 ? `<label>Terminal<select id="eTer">${ts.map(t => `<option value="${t.id}" ${e && e.terminal_id === t.id ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}</select></label>` : ''}
+    <label>Produto<select id="ePro">${(prods.length ? prods : EST_PROD.map(x => x[0])).map(p => `<option value="${p}" ${e && e.produto === p ? 'selected' : ''}>${EST_PN[p] || p}</option>`).join('')}</select></label>
+    <div class="emp-2"><label>Volume (m³)<input id="eVol" class="est-in" inputmode="decimal" value="${e ? m3(e.litros) : ''}" placeholder="0"></label>
+    <label>Data<input type="date" id="eDat" value="${e ? e.data : iso(hojeSP())}"></label></div>
+    <label id="eDevL">Já devolvido (m³)<input id="eDev" class="est-in" inputmode="decimal" value="${e && +e.devolvido ? m3(e.devolvido) : ''}" placeholder="0"></label>
+    <label>Observação<input id="eObs" maxlength="200" value="${esc(e && e.obs || '')}" placeholder="Opcional"></label>
+    <div class="mact">${e && e.status !== 'cancelado' ? '<button class="btn sec" id="eCan">Cancelar empréstimo</button>' : ''}${e && e.status !== 'devolvido' ? '<button class="btn sec" id="eTudo">✓ Devolvido total</button>' : ''}<span class="sp"></span><button class="btn sec" id="eX">Fechar</button><button class="btn" id="eOk">Salvar</button></div></div>`;
+  const tp = () => { d.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === st.tipo)); d.querySelector('#eDevL').firstChild.textContent = st.tipo === 'recebido' ? 'Já devolvemos (m³)' : 'Já nos devolveram (m³)'; };
+  d.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { st.tipo = b.dataset.t; tp(); }); tp();
+  d.querySelectorAll('#eVol,#eDev').forEach(mascM3);
+  d.querySelector('#eX').onclick = () => d.remove(); d.onclick = ev => { if (ev.target === d) d.remove(); };
+  const salvar = async extra => {
+    const vol = lerM3(d.querySelector('#eVol').value), dev = lerM3(d.querySelector('#eDev').value);
+    const body = {id: e ? e.id : null, terminal_id: d.querySelector('#eTer') ? +d.querySelector('#eTer').value : (e ? e.terminal_id : ts[0].id), tipo: st.tipo,
+      cia: d.querySelector('#eCia').value, produto: d.querySelector('#ePro').value, litros: vol === '' ? null : vol, devolvido: dev === '' ? 0 : dev,
+      data: d.querySelector('#eDat').value, obs: d.querySelector('#eObs').value, ...extra};
+    try { await rpc('emprestimo_salvar', {p: body}); d.remove(); toast('Empréstimo salvo ✅'); carregarEst(); } catch(err) { toast(err.message || 'Não deu para salvar.'); } };
+  d.querySelector('#eOk').onclick = () => salvar({});
+  if (d.querySelector('#eTudo')) d.querySelector('#eTudo').onclick = () => { d.querySelector('#eDev').value = d.querySelector('#eVol').value; salvar({}); };
+  if (d.querySelector('#eCan')) d.querySelector('#eCan').onclick = () => { if (confirm('Cancelar este empréstimo?')) salvar({status:'cancelado'}); };
+  document.body.appendChild(d); d.querySelector('#eCia').focus();
 }
 const EST_DIA1 = '2026-11-30'; // primeiro dia de operação: a base lança a abertura do zero, mesmo já tendo uma calculada
 function cartaoEstT(t, its, hoje) {
