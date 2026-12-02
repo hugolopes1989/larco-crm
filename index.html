@@ -177,7 +177,7 @@ form.ct input,form.ct select,form.ct textarea{border:1px solid var(--line);borde
 .ptab td small,.ptab th small{display:block;font-size:11.5px;color:var(--mut);font-weight:500}
 .ptab td b.neg{color:var(--coral)}.ptab td b.avn{color:#127a3e}.ptab td b.zer{color:var(--amb)}.ptab .mut,.mut{color:var(--mut)}
 .pgr{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}.pgr>div{overflow-x:auto}
-.ctab{width:100%;border-collapse:collapse;font-size:13.5px}.ctab th{font:600 12px Inter,sans-serif;color:var(--mut);text-align:left;padding:4px 0;border-bottom:1px solid #eef1f7}.ctab th.r,.ctab td.r{text-align:right}.ctab td{padding:6px 0 2px}.ctab td+td,.ctab th+th{padding-left:10px}.ctab tr.cbar td{padding:0 0 5px;border-bottom:1px solid #eef1f7}.ctab b.sp{color:#c8302a}.ctab b.sn{color:#1fa65a}.ctab td small{font-size:11px;color:var(--mut);margin-right:5px}.ctab tfoot td{font-weight:700;padding-top:7px}.cfl{margin:-6px 0 12px}
+.ctab{width:100%;border-collapse:collapse;font-size:13.5px}.ctab th{font:600 12px Inter,sans-serif;color:var(--mut);text-align:left;padding:4px 0;border-bottom:1px solid #eef1f7}.ctab th.r,.ctab td.r{text-align:right}.ctab td{padding:6px 0 2px}.ctab td+td,.ctab th+th{padding-left:10px}.ctab tr.cbar td{padding:0 0 5px;border-bottom:1px solid #eef1f7}.ctab b.sp{color:#c8302a}.ctab b.sn{color:#1fa65a}.ctab td small{font-size:11px;color:var(--mut);margin-right:5px}.ctab tfoot td{font-weight:700;padding-top:7px}.cfl{margin:-6px 0 12px}.pprod{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:12px;margin:6px 0 14px}.ctab tr.sec td{font:700 11.5px Inter,sans-serif;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);padding:10px 0 2px}.ctab tr.clk{cursor:pointer}.ctab tr.clk:hover td{background:#f6f8fc}.ctab b.tneg{color:#c8302a}.pfn{margin:8px 0 0;font-size:12px}.pprod .ctab td:first-child{white-space:nowrap}.pprod .ctab th{white-space:nowrap}
 .pcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:6px 0 14px}
 .pcard{background:#fff;border:1px solid #e3e7f1;border-radius:14px;padding:14px 16px}.pcard.neg{border-color:#f0a9a3;background:#fffafa}
 .pcard .pl{font:600 13px Inter,sans-serif;color:var(--mut)}.pcard .pv{font:800 24px Inter,sans-serif;color:var(--ink,#0f1b4c);margin:2px 0}.pcard.neg .pv,.pcard .neg{color:#c8302a}
@@ -2769,6 +2769,28 @@ function verTerminal(tid, g) {
 }
 document.addEventListener('click', e => { const el = e.target.closest('[data-tg]'); if (!el) return; const [t, g] = el.dataset.tg.split('|'); verTerminal(t, g); });
 document.addEventListener('keydown', e => { if (e.key !== 'Enter') return; const el = e.target.closest && e.target.closest('[data-tg]'); if (!el) return; const [t, g] = el.dataset.tg.split('|'); verTerminal(t, g); });
+/* visão da gestão nos Pedidos: um quadro por produto com terminais e consultores (cota disponível, lançado, saldo) */
+function painelProdutos(R, gs, ts, carts, cons) {
+  const num = v => nf(v);
+  return `<div class="pprod">${gs.map(g => {
+    const f = lin('filial','',g) || {}, rb = lin('reserva','',g) || {}, vr = lin('virado','',g) || {};
+    const terms = ts.filter(t => t.grupos.includes(g)).map(t => { const l = lin('terminal', String(t.id), g);
+      if (!l) return `<tr class="clk" data-tg="${t.id}|${g}" tabindex="0"><td>${esc(t.nome)} ›</td><td class="r mut" colspan="3">sem cota</td></tr>`;
+      const sd = (+l.cota||0) - (+l.usado||0);
+      return `<tr class="clk" data-tg="${t.id}|${g}" tabindex="0" title="Ver os pedidos de ${GR[g]} em ${esc(t.nome)}"><td>${esc(t.nome)} ›</td><td class="r">${num(l.cota)}</td><td class="r">${num(l.usado)}</td><td class="r"><b class="${sd < 0 ? 'tneg' : ''}" title="${sd < 0 ? 'Falta produto no terminal' : ''}">${num(sd)}</b></td></tr>`; }).join('');
+    const band = +rb.cota || +rb.usado ? (() => { const sd = (+rb.cota||0) - (+rb.usado||0);
+      return `<tr><td>Bandeiras${R.bandAberta ? ' <small>até 14:00</small>' : ''}</td><td class="r">${num(rb.cota)}</td><td class="r">${num(rb.usado)}</td><td class="r"><b class="${sd > 0 ? 'sp' : 'sn'}">${num(sd)}</b></td></tr>`; })() : '';
+    const cs = carts.map(c => { const l = lin('carteira', c, g); if (!l || !(+l.cota || +l.usado)) return '';
+      const cota = +l.cota || 0, usado = +l.usado || 0, sd = cota - usado, pct = cota ? Math.min(100 * usado / cota, 100) : 100;
+      const nm = c === 'BA' ? 'COF / BA' : `${esc(c)} <small>${esc((cons(c) || '').split(' ')[0])}</small>`;
+      return `<tr><td>${nm}</td><td class="r">${cota ? num(cota) : '—'}</td><td class="r">${num(usado)}</td><td class="r">${cota ? `<b class="${sd > 0 ? 'sp' : 'sn'}">${num(sd)}</b>` : ''}</td></tr>
+        <tr class="cbar"><td colspan="4"><div class="mb"><i style="left:0;width:${pct}%;background:${!cota ? '#f0a24b' : sd < 0 ? '#1fa65a' : '#2f6fd6'}"></i></div></td></tr>`; }).join('');
+    if (!cs && !+f.cota && !+f.usado && !ts.some(t => lin('terminal', String(t.id), g))) return '';
+    return `<div class="pcard"><h4>${GR[g]}</h4><table class="ctab"><thead><tr><th></th><th class="r">Cota disponível</th><th class="r">Lançado</th><th class="r">Saldo</th></tr></thead>
+      <tbody><tr class="sec"><td colspan="4">Terminais</td></tr>${terms || '<tr><td class="mut" colspan="4">sem terminal</td></tr>'}
+      <tr class="sec"><td colspan="4">Consultores</td></tr>${band}${cs || '<tr><td class="mut" colspan="4">nada lançado</td></tr>'}</tbody></table>
+      <p class="sub pfn">Sai hoje ${num((+f.usado||0) + (+vr.usado||0))}${+vr.usado ? ` · ${num(vr.usado)} virados` : ''}</p></div>`; }).join('')}</div>`;
+}
 function cartoesCarteiras(R, gs, carts, cons) {
   return `<div class="pcards">${carts.map(c => {
     if (c === 'BA') { const ls = gs.map(g => { const l = lin('carteira', c, g); if (!l || !+l.usado) return '';
@@ -2847,9 +2869,9 @@ function desenharPed() {
       ${ehOp() ? `<button class="btn sm" id="bCota">Cota da manhã</button><button class="btn sm sec" id="bPesos">Pesos das carteiras</button><button class="btn sm sec" id="bCob">Plantões e substituições</button><button class="btn sm sec" id="bLib" title="Enquanto não liberar, só você e o Gabriel veem esta filial">${fil.liberada_equipe ? '✓ Liberada para a equipe' : '🔒 Liberar para a equipe'}</button>` : ''}</div></div>
       ${avisos}
       ${temCota ? '' : `<div class="gnota">A cota desta filial ainda não foi lançada para ${dt(P.data)}.${ehOp() ? ' Clique em <b>Cota da manhã</b>.' : ' Aguarde o Hugo ou o Gabriel.'}</div>`}
-      ${cartoesFilial(R, gs, ts)}${resCart(R, gs)}
+      ${S.gestao ? painelProdutos(R, gs, ts, carts, cons) : cartoesFilial(R, gs, ts) + resCart(R, gs)}
       <details class="mut"><summary>Ver em tabela</summary><div class="pgr"><div><h3>Filial</h3>${resumo}</div><div><h3>Saldo por terminal</h3>${term}</div></div></details></section>
-    <section class="blk"><div class="bh"><div><h3>${verTodas() ? 'Carteiras' : 'Minhas carteiras'}</h3><p class="sub">Cota = (cota da filial − reserva das bandeiras) × peso. Até 10:30 cada carteira respeita a sua cota; depois todos podem avançar até o saldo livre da filial. Virados não descontam de nenhuma cota.</p></div></div>${ctab}</section>
+    ${S.gestao ? '' : `<section class="blk"><div class="bh"><div><h3>${verTodas() ? 'Carteiras' : 'Minhas carteiras'}</h3><p class="sub">Cota = (cota da filial − reserva das bandeiras) × peso. Até 10:30 cada carteira respeita a sua cota; depois todos podem avançar até o saldo livre da filial. Virados não descontam de nenhuma cota.</p></div></div>${ctab}</section>`}
     ${form}
     <section class="blk"><div class="bh"><div><h3>Pedidos</h3><p class="sub">${peds.length} pedido(s) · atualiza sozinho a cada 30 s${peds.some(p => p.origem === 'externa') ? ' · <b>COF/BA</b> = faturado para carteiras de fora, puxado do SICOF' : ''}</p></div></div>${lista}</section>
   </main>`;
