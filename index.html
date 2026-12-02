@@ -272,6 +272,14 @@ th.mf-in,td.mf-in{background:#fff8ef}
 .acts{white-space:nowrap}.btn.sm.ok{background:var(--ok)}.btn.sm.sec{background:#fff;color:var(--g);border:1px solid var(--line)}
 .ptab tr.rb td{background:#fff6e6}
 main.eq.ped{margin-top:16px}
+.central{margin-top:16px!important}.central .mstrip{grid-template-columns:repeat(6,minmax(0,1fr))}@media(max-width:900px){.central .mstrip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.central .cent-top h2{margin:4px 0 0;font:700 22px Poppins,sans-serif;color:var(--g)}.central .cent-top{margin:6px 0 12px}
+.cent-av{border:1px solid #f3c77b;background:#fff7e8;border-radius:14px;padding:10px 14px;margin-bottom:14px}.cent-av.ok{border-color:#bfe6cc;background:#effaf3}.cent-av h3{margin:0 0 8px;font:700 14px Poppins,sans-serif;color:#8a5300}.cent-av.ok h3{margin:0;color:var(--ok)}
+.cav-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}.cav{all:unset;cursor:pointer;background:#fff;border:1px solid #f3d9a8;border-radius:10px;padding:8px 10px;font-size:13.5px;color:var(--ink)}.cav:hover{border-color:var(--or)}.cav b{color:var(--g)}.cav span{display:block;font-size:12px;color:var(--mut);margin-top:2px}
+.cent-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-bottom:16px}.ctile{all:unset;box-sizing:border-box;cursor:pointer;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:0 4px 14px rgba(20,28,70,.05);transition:border-color .15s,transform .15s}.ctile:hover{border-color:var(--or);transform:translateY(-1px)}
+.ctile .ct-h{display:flex;justify-content:space-between;font-size:14px;color:var(--g)}.ctile .ct-h i{font-style:normal;color:var(--or)}.ctile em{display:block;font:700 24px Poppins,sans-serif;font-style:normal;color:var(--g);margin:6px 0 2px}.ctile .sub{font-size:12px}
+.mtab tr.mfat td{background:#e9f0ff;color:#1d3a6e}
+.creg td.cok{color:var(--ok);font-weight:700}.creg td.cwarn{color:#b7791f;font-weight:700}.creg td.cbad{color:var(--coral);font-weight:700}.creg tr.ctot td{font-weight:700;border-top:2px solid var(--line)}
 .cplan td small{display:block;font-size:11px;color:var(--mut);font-weight:500}.cplan td small.atr{color:var(--coral);font-weight:700}.cplan td small.ok{color:var(--ok);font-weight:700}.cplan tr.csug td{background:#fff6ec}.cplan tr.clib td{background:#f3f6ff}
 .pu-regs{display:flex;gap:8px;flex-wrap:wrap}.pu .chip,.pu-regs .chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:7px 16px;font:600 14px Inter,sans-serif;cursor:pointer;color:var(--g)}.pu-regs .chip.on{background:var(--g);color:#fff;border-color:var(--g)}
 .pu-kpis,.atq-ind{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px}.pu-kpis>div,.atq-ind>div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
@@ -300,7 +308,7 @@ b.ruim{color:var(--coral)!important}b.ok{color:var(--ok)!important}
 .mtab tr.msal td{background:#fde4e6}.mtab tr.msal td.sneg{background:#d9f2df;color:#127a3e;font-weight:700}.mtab tr.msal td.spos{color:#9b2c2c}
 .mtab tr.mpct td{color:var(--mut);font-size:12px;border-bottom:0}
 .vtag{font-style:normal;font:700 9.5px Inter,sans-serif;background:#fff1df;color:#a24c00;border-radius:4px;padding:0 4px;margin-left:4px;vertical-align:middle}
-.mstrip{margin-bottom:14px}
+.mstrip{margin-bottom:14px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 body.noel header{background-image:radial-gradient(rgba(255,255,255,.28) 1px,transparent 1.6px),radial-gradient(rgba(255,255,255,.16) 1px,transparent 1.6px);background-size:42px 42px,26px 26px;background-position:0 0,13px 19px}
 .noel-faixa{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:radial-gradient(ellipse 40% 140% at 78% 0,rgba(46,204,140,.35),transparent 70%),radial-gradient(ellipse 30% 120% at 30% 0,rgba(120,90,220,.25),transparent 70%),linear-gradient(90deg,#0f1a55,#16226e);color:#fff;padding:9px max(3vw,14px);border-bottom:2px solid var(--ye);font:500 14px Inter,sans-serif}
 .noel-faixa b{color:var(--ye)}.noel-faixa small{opacity:.75;margin-left:6px}.nf-a{display:flex;gap:8px}
@@ -550,6 +558,7 @@ async function iniciar() {
   S.cart = S.gestao ? null : S.carteiras[0];
   S.tab = S.gestao ? 'equipe' : 'hoje';
   try { S.pedLib = (await api('filiais?liberada_equipe=eq.true&select=codigo')).length > 0; } catch(e) { S.pedLib = true; }
+  if (S.gestao) return telaCentral();
   await abrir();
 }
 function sair() { try { localStorage.removeItem('larcocrm_rt'); } catch(e) {} Object.assign(S, {token:null, refresh:null, user:null, me:null}); telaLogin(); }
@@ -604,7 +613,7 @@ function render() {
 }
 function irHome() {
   clearInterval(P.timer); S.view = null; S.sel = null; S.filtro = '';
-  if (S.gestao) { S.cart = null; S.tab = 'equipe'; render(); }
+  if (S.gestao) { S.cart = null; S.tab = 'equipe'; telaCentral(); }
   else { S.cart = S.carteiras[0]; S.tab = 'hoje'; abrir(); }
   window.scrollTo(0, 0);
 }
@@ -3289,6 +3298,77 @@ function desenharFat() {
     carregarFat(); });
 }
 
+/* ---------- CENTRAL (tela inicial da supervisão e gerência) ---------- */
+const C = { D:null, G:null, F:null, timer:null };
+async function telaCentral() {
+  S.view = 'central'; clearInterval(P.timer); clearInterval(C.timer);
+  $('#app').innerHTML = `<header><button type="button" class="brand home" id="bHome" title="Central"><img class="lgimg" src="${LOGO_W}" alt="Larco"><span class="crm">CRM</span></button><h1>Central</h1><span class="sp"></span>
+    <button class="btn sec" id="cCrm">👥 CRM da equipe</button><span class="who">${esc(S.me.nome)}</span><button class="btn sec" id="bSair">Sair</button></header>
+    <main class="eq central" id="cMain"><div class="empty">Carregando…</div></main>`;
+  $('#bSair').onclick = () => { clearInterval(C.timer); S.view = null; sair(); };
+  $('#bHome').onclick = () => telaCentral();
+  $('#cCrm').onclick = () => cIr('crm');
+  await carregarCentral();
+  C.timer = setInterval(() => { if (S.view === 'central' && !document.querySelector('.modal')) carregarCentral(true); else if (S.view !== 'central') clearInterval(C.timer); }, 60000);
+}
+async function carregarCentral(silencioso) {
+  const d = iso(hojeSP());
+  try {
+    [C.D, C.G, C.F] = await Promise.all([rpc('central_resumo', {p_data:d}), rpc('monitor_vendas', {p_data:d}).catch(() => null), rpc('faturado_dia', {p_data:d}).catch(() => null)]);
+  } catch(e) { if (!silencioso) $('#cMain').innerHTML = `<div class="empty">Não foi possível carregar a Central. ${esc(errTxt(e))}</div>`; return; }
+  if (S.view === 'central') desenharCentral();
+}
+function cIr(onde, fil) {
+  clearInterval(C.timer);
+  if (onde === 'crm') { S.view = null; S.cart = null; S.tab = 'equipe'; S.sel = null; render(); }
+  else if (onde === 'ped') { P.modo = fil ? 'filial' : 'geral'; if (fil) P.fil = fil; P.data = iso(hojeSP()); telaPedidos(); }
+  else if (onde === 'est') telaEstoque();
+  else if (onde === 'metas') telaMetas();
+  else if (onde === 'pulv') telaPulv();
+  else if (onde === 'vis') telaVisitas();
+  window.scrollTo(0, 0);
+}
+function desenharCentral() {
+  const D = C.D || {}, h = hojeSP().getHours();
+  const nomeG = g => (GR[g] || g || '').toLowerCase();
+  const av = [];
+  if (+D.aprovar?.n) av.push(['ped', `<b>${D.aprovar.n} pedido${D.aprovar.n > 1 ? 's' : ''}</b> aguardando aprovação <span>${nf(D.aprovar.m3, 1)} m³</span>`]);
+  (D.neg || []).forEach(x => av.push(['ped', `<b>${esc(x.nome)} ${esc(nomeG(x.grupo))}</b> estourou a cota <span>${nf(x.m3, 1)} m³</span>`]));
+  if (D.sem_cota?.hoje?.length) av.push(['ped', `<b>Cota de hoje</b> não lançada <span>${D.sem_cota.hoje.map(esc).join(', ')}</span>`]);
+  (D.bloq || []).filter(x => +x.m3 > 0).forEach(x => av.push(['ped', `<b>${nf(x.m3)} m³ bloqueados</b> ${x.data === D.data ? 'hoje' : 'para ' + dt(x.data).slice(0, 5)} <span>${x.n} pedido${x.n > 1 ? 's' : ''} no SICOF</span>`]));
+  if (h >= 15 && D.sem_cota?.prox?.length) av.push(['ped', `<b>Cota de ${dt(D.prox).slice(0, 5)}</b> ainda não lançada <span>${D.sem_cota.prox.length === 6 ? 'todas as filiais' : D.sem_cota.prox.map(esc).join(', ')}</span>`]);
+  if (+D.estoque?.neg) av.push(['est', `<b>Estoque negativo</b> em ${(D.estoque.filiais_neg || []).map(esc).join(', ')} <span>${D.estoque.neg} produto${D.estoque.neg > 1 ? 's' : ''}</span>`]);
+  const M = D.mes || {}, R = M.regioes || [];
+  const totMeta = R.reduce((s, r) => s + (+r.meta || 0), 0), totVend = R.reduce((s, r) => s + (+r.vendido || 0), 0);
+  const rumo = v => +M.dias_fat ? v / M.dias_fat * M.dias_mes : null;
+  const tiles = [
+    ['crm', '👥', 'CRM das carteiras', nf(D.crm?.pendencias), `clientes aguardando contato · ${nf(D.crm?.recuperacao)} em recuperação`, true],
+    ['ped', '📦', 'Pedidos do dia', nf(D.pedidos?.n), `pedidos · ${nf(D.pedidos?.m3)} m³ lançados`, true],
+    ['est', '🛢️', 'Estoque', +D.estoque?.neg ? `${D.estoque.neg} negativo${D.estoque.neg > 1 ? 's' : ''}` : 'Sem negativos', D.estoque ? `${nf(D.estoque.itens)} produtos acompanhados nas 6 filiais` : 'disponibilidade por terminal', podeEst()],
+    ['metas', '🎯', 'Metas', `${nf(totMeta)} m³`, `meta de ${new Date(D.data + 'T12:00:00').toLocaleDateString('pt-BR', {month:'long'})} · ${totMeta ? nf(100 * totVend / totMeta, 0) : 0}% vendido`, S.podeMeta],
+    ['pulv', '📊', 'Pulverização', `${nf(D.pulv?.acima)} carteira${+D.pulv?.acima === 1 ? '' : 's'}`, 'acima de 30% em um grupo econômico', true],
+    ['vis', '🚗', 'Visitas', nf(D.visitas?.n), `visitas hoje · ${nf(D.visitas?.externos)} externo${+D.visitas?.externos === 1 ? '' : 's'} em campo`, true]
+  ].filter(t => t[5]);
+  const MH = C.G ? monitorHtml(C.G.linhas || [], C.F) : null;
+  const hora = String(D.agora || '').slice(11, 16), sic = D.sicof ? hm(D.sicof) : null;
+  $('#cMain').innerHTML = `
+    <div class="cent-top"><div><h2>${saudacao()}, ${esc((S.me.nome || '').split(' ')[0])}</h2><p class="sub">${new Date(D.data + 'T12:00:00').toLocaleDateString('pt-BR', {weekday:'long', day:'numeric', month:'long'})}${sic ? ` · SICOF das ${sic}` : ''} · atualizado às ${esc(hora)}</p></div></div>
+    <section class="cent-av ${av.length ? '' : 'ok'}"><h3>${av.length ? '🔔 Precisa de você agora' : '✓ Nada pendente agora'}</h3>
+      ${av.length ? `<div class="cav-g">${av.map(([o, t]) => `<button class="cav" data-o="${o}">${t}</button>`).join('')}</div>` : ''}</section>
+    <div class="cent-tiles">${tiles.map(([o, ic, t, v, sub]) => `<button class="ctile" data-o="${o}"><span class="ct-h"><b>${ic} ${t}</b><i>→</i></span><em>${v}</em><span class="sub">${sub}</span></button>`).join('')}</div>
+    <section class="blk"><div class="bh"><div><h3>Vendas de hoje</h3><p class="sub">Lançado = pedidos confirmados + reservas válidas + virados. Faturado = notas do SICOF${sic ? ` das ${sic}` : ''}. Clique numa filial para abrir os pedidos.</p></div>
+      <div class="bh-r"><button class="btn sm sec" id="cPedG">Abrir Pedidos do dia</button></div></div>
+      ${MH ? MH.strip + MH.grid : '<div class="empty">Não foi possível carregar o painel de vendas.</div>'}</section>
+    <section class="blk"><div class="bh"><div><h3>${new Date(D.data + 'T12:00:00').toLocaleDateString('pt-BR', {month:'long'}).replace(/^./, c => c.toUpperCase())} por região</h3>
+      <p class="sub">${M.fat_ate ? `Faturado até ${dt(M.fat_ate)} · rumo = ritmo dos dias úteis faturados levado até o fim do mês` : 'Ainda sem faturamento importado neste mês.'}</p></div></div>
+      <div class="scroll"><table class="ptab creg"><thead><tr><th>Região</th><th class="r">Vendido (m³)</th><th class="r">Meta (m³)</th><th class="r">% da meta</th><th class="r">Rumo (m³)</th><th class="r">Rumo %</th></tr></thead><tbody>
+      ${R.map(r => { const ru = rumo(+r.vendido); return `<tr><td><b>${esc(r.regiao)}</b></td><td class="r">${nf(r.vendido)}</td><td class="r">${nf(r.meta)}</td><td class="r">${+r.meta ? nf(100 * r.vendido / r.meta, 0) + '%' : '–'}</td><td class="r">${ru == null ? '–' : nf(ru)}</td><td class="r ${ru != null && +r.meta ? (ru >= r.meta ? 'cok' : ru >= 0.95 * r.meta ? 'cwarn' : 'cbad') : ''}">${ru != null && +r.meta ? nf(100 * ru / r.meta, 0) + '%' : '–'}</td></tr>`; }).join('')}
+      <tr class="ctot"><td>Total</td><td class="r">${nf(totVend)}</td><td class="r">${nf(totMeta)}</td><td class="r">${totMeta ? nf(100 * totVend / totMeta, 0) + '%' : '–'}</td><td class="r">${rumo(totVend) == null ? '–' : nf(rumo(totVend))}</td><td class="r">${rumo(totVend) != null && totMeta ? nf(100 * rumo(totVend) / totMeta, 0) + '%' : '–'}</td></tr>
+      </tbody></table></div></section>`;
+  document.querySelectorAll('#cMain [data-o]').forEach(b => b.onclick = () => { if (b.dataset.o === 'est' && !podeEst()) return; if (b.dataset.o === 'metas' && !S.podeMeta) return; cIr(b.dataset.o); });
+  $('#cPedG').onclick = () => cIr('ped');
+  document.querySelectorAll('#cMain .mcard').forEach(b => b.onclick = () => cIr('ped', b.dataset.f));
+}
 /* ---------- VISÃO GERAL (monitoramento das filiais) ---------- */
 const COLS = [['GAS','GAS C'],['ETA','EHC'],['S10','S10'],['S500','S500'],['USINA','USINA']];
 const NOME_PAINEL = {'16':'Ipojuca', '17':'São Luís'};
@@ -3301,21 +3381,24 @@ function ligarSegModo() {
 }
 async function atualizarPed() { if (P.modo === 'geral') await carregarGeral(); else await carregarPed(); }
 async function carregarGeral() {
-  P.geral = await rpc('monitor_vendas', {p_data:P.data});
+  [P.geral, P.fat] = await Promise.all([rpc('monitor_vendas', {p_data:P.data}), rpc('faturado_dia', {p_data:P.data}).catch(() => null)]);
   await carregarAlerta();
   desenharGeral();
 }
-function desenharGeral() {
-  const L = P.geral?.linhas || []; const a = String(P.geral?.agora || '');
+/* cartões do monitoramento (Pedidos do dia · Visão geral e Central): Meta Dia Plan, cota, lançado, faturado, saldo e % da meta */
+function monitorHtml(L, FAT) {
   const fils = []; L.forEach(l => { if (!fils.find(f => f.filial === l.filial)) fils.push({filial:l.filial, nome:l.nome, ordem:l.ordem}); });
   fils.sort((x,y) => x.ordem - y.ordem);
   const n = v => +v || 0;
-  const tot = {meta:0, cota:0, lanc:0, vir:0}; L.forEach(l => { tot.meta += n(l.meta); tot.cota += n(l.cota); tot.lanc += n(l.lancado); tot.vir += n(l.virados); });
+  const fat = (f, c) => FAT ? n((FAT.find(x => x.filial === f && x.coluna === c) || {}).litros) : null;
+  const tot = {meta:0, cota:0, lanc:0, vir:0, fat:0}; L.forEach(l => { tot.meta += n(l.meta); tot.cota += n(l.cota); tot.lanc += n(l.lancado); tot.vir += n(l.virados); });
+  if (FAT) FAT.forEach(x => { if (L.some(l => l.filial === x.filial && l.coluna === x.coluna)) tot.fat += n(x.litros); });
   const pct = (x, y) => y ? nf(100 * x / y, 0) + '%' : '–';
   const card = f => {
     const cs = COLS.filter(([k]) => L.some(l => l.filial === f.filial && l.coluna === k));
     const g = k => L.find(l => l.filial === f.filial && l.coluna === k) || {};
     const T = k => cs.reduce((s,[c]) => s + n(g(c)[k]), 0);
+    const TF = () => cs.reduce((s,[c]) => s + fat(f.filial, c), 0);
     const sal = (c, l) => { const v = c - l; return `<td class="r ${v < 0 ? 'sneg' : 'spos'}">${nf(v)}</td>`; };
     const semCota = !cs.some(([c]) => g(c).cota != null);
     return `<button class="mcard" data-f="${f.filial}" title="Abrir ${esc(f.nome)}">
@@ -3324,23 +3407,31 @@ function desenharGeral() {
       <tr class="mmeta"><td>Meta Dia Plan</td>${cs.map(([c]) => `<td class="r">${nf(g(c).meta)}</td>`).join('')}<td class="r">${nf(T('meta'))}</td></tr>
       <tr><td>Cota/dia dispon.</td>${cs.map(([c]) => `<td class="r">${g(c).cota == null ? '–' : nf(g(c).cota)}</td>`).join('')}<td class="r">${nf(T('cota'))}</td></tr>
       <tr><td>Lançado</td>${cs.map(([c]) => `<td class="r" title="${n(g(c).virados) ? `inclui ${nf(g(c).virados)} L virados` : ''}">${nf(n(g(c).lancado))}${n(g(c).virados) ? '<i class="vtag">V</i>' : ''}</td>`).join('')}<td class="r">${nf(T('lancado'))}</td></tr>
+      ${FAT ? `<tr class="mfat"><td>Faturado</td>${cs.map(([c]) => `<td class="r">${nf(fat(f.filial, c))}</td>`).join('')}<td class="r">${nf(TF())}</td></tr>` : ''}
       <tr class="msal"><td>Saldo cota dia</td>${cs.map(([c]) => sal(n(g(c).cota), n(g(c).lancado))).join('')}${sal(T('cota'), T('lancado'))}</tr>
       <tr class="mpct"><td>% da meta</td>${cs.map(([c]) => `<td class="r">${pct(n(g(c).lancado), n(g(c).meta))}</td>`).join('')}<td class="r"><b>${pct(T('lancado'), T('meta'))}</b></td></tr>
       </tbody></table></button>`;
   };
+  const strip = `<div class="strip mstrip">
+        <div class="st"><b>${nf(tot.meta)}</b><span>Meta dia (L)</span></div>
+        <div class="st"><b>${nf(tot.cota)}</b><span>Cota disponível</span></div>
+        <div class="st"><b>${nf(tot.lanc)}</b><span>Lançado${tot.vir ? ` · ${nf(tot.vir)} virados` : ''}</span></div>
+        ${FAT ? `<div class="st"><b>${nf(tot.fat)}</b><span>Faturado</span></div>` : ''}
+        <div class="st ${tot.cota - tot.lanc < 0 ? 'ok' : ''}"><b>${nf(tot.cota - tot.lanc)}</b><span>Saldo cota dia</span></div>
+        <div class="st"><b>${pct(tot.lanc, tot.meta)}</b><span>da meta do dia</span></div>
+      </div>`;
+  return {strip, grid:`<div class="mgrid">${fils.map(card).join('') || '<div class="empty">Nenhuma filial com meta ou cota para este dia.</div>'}</div>`};
+}
+function desenharGeral() {
+  const L = P.geral?.linhas || []; const a = String(P.geral?.agora || '');
+  const MH = monitorHtml(L, P.fat);
   $('#app').innerHTML = hdrPed() + `<main class="eq ped">
     <section class="blk"><div class="bh"><div><h3>Monitoramento de Vendas · ${dt(P.data)}</h3>
       <p class="sub">Lançado = pedidos confirmados + reservas válidas (até 10:30) + virados (<i class="vtag">V</i>). Saldo = disponível − lançado. Atualizado às ${esc(a.slice(11,16))}, atualiza sozinho a cada 30 s.</p></div>
       <div class="bh-r">${segModo()}<input type="date" id="pData" value="${P.data}" aria-label="Data">${ehOp() ? '<button class="btn sm" id="bMetasMes">Metas do mês</button><button class="btn sm sec" id="bMeta">Meta Dia Plan</button>' : ''}</div></div>
-      <div class="strip mstrip">
-        <div class="st"><b>${nf(tot.meta)}</b><span>Meta dia (L)</span></div>
-        <div class="st"><b>${nf(tot.cota)}</b><span>Cota disponível</span></div>
-        <div class="st"><b>${nf(tot.lanc)}</b><span>Lançado${tot.vir ? ` · ${nf(tot.vir)} virados` : ''}</span></div>
-        <div class="st ${tot.cota - tot.lanc < 0 ? 'ok' : ''}"><b>${nf(tot.cota - tot.lanc)}</b><span>Saldo cota dia</span></div>
-        <div class="st"><b>${pct(tot.lanc, tot.meta)}</b><span>da meta do dia</span></div>
-      </div>
+      ${MH.strip}
       ${alertaGestao(null)}
-      <div class="mgrid">${fils.map(card).join('') || '<div class="empty">Nenhuma filial com meta ou cota para este dia.</div>'}</div>
+      ${MH.grid}
     </section></main>`;
   ligarHdrPed(); ligarSegModo();
   $('#pData').onchange = async e => { if (!e.target.value) return; P.data = e.target.value; await atualizarPed(); };
