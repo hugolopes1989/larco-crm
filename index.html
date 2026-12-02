@@ -177,6 +177,7 @@ form.ct input,form.ct select,form.ct textarea{border:1px solid var(--line);borde
 .ptab td small,.ptab th small{display:block;font-size:11.5px;color:var(--mut);font-weight:500}
 .ptab td b.neg{color:var(--coral)}.ptab td b.avn{color:#127a3e}.ptab td b.zer{color:var(--amb)}.ptab .mut,.mut{color:var(--mut)}
 .pgr{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}.pgr>div{overflow-x:auto}
+.ctab{width:100%;border-collapse:collapse;font-size:13.5px}.ctab th{font:600 12px Inter,sans-serif;color:var(--mut);text-align:left;padding:4px 0;border-bottom:1px solid #eef1f7}.ctab th.r,.ctab td.r{text-align:right}.ctab td{padding:6px 0 2px}.ctab td+td,.ctab th+th{padding-left:10px}.ctab tr.cbar td{padding:0 0 5px;border-bottom:1px solid #eef1f7}.ctab b.sp{color:#c8302a}.ctab b.sn{color:#1fa65a}.ctab td small{font-size:11px;color:var(--mut);margin-right:5px}.ctab tfoot td{font-weight:700;padding-top:7px}.cfl{margin:-6px 0 12px}
 .pcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:6px 0 14px}
 .pcard{background:#fff;border:1px solid #e3e7f1;border-radius:14px;padding:14px 16px}.pcard.neg{border-color:#f0a9a3;background:#fffafa}
 .pcard .pl{font:600 13px Inter,sans-serif;color:var(--mut)}.pcard .pv{font:800 24px Inter,sans-serif;color:var(--ink,#0f1b4c);margin:2px 0}.pcard.neg .pv,.pcard .neg{color:#c8302a}
@@ -2773,14 +2774,22 @@ function cartoesCarteiras(R, gs, carts, cons) {
     if (c === 'BA') { const ls = gs.map(g => { const l = lin('carteira', c, g); if (!l || !+l.usado) return '';
         return `<div class="cg"><span>${GR[g]}</span><span><b style="color:#a24c00">${nf(l.usado)}</b> <small style="color:var(--mut)">lançado${+l.cota ? ' · cota ' + nf(l.cota) : ''}</small></span><div class="mb"><i style="left:0;width:100%;background:#f0a24b"></i></div></div>`; }).join('');
       return `<div class="pcard pc-ext"><h4>COF / BA<small>carteiras de fora · SICOF</small></h4>${ls || '<div class="cg"><span class="mut">Nada lançado até agora</span></div>'}</div>`; }
+    let tc = 0, tu = 0;
     const linhas = gs.map(g => { const l = lin('carteira', c, g); if (!l || !(+l.cota || +l.usado)) return '';
-      const cota = +l.cota || 0, usado = +l.usado || 0, sd = cota - usado;
+      const cota = +l.cota || 0, usado = +l.usado || 0, sd = cota - usado; tc += cota; tu += usado;
       const pct = cota ? Math.min(100 * usado / cota, 100) : 100;
-      const txt = sd < 0 ? (R.resAberta ? `<b class="neg">${nf(sd)}</b>` : `<b style="color:#a24c00">+${nf(-sd)}</b>`) : `<b>${nf(sd)}</b>`;
-      const sub = sd < 0 ? (R.resAberta ? 'passou da cota' : 'avançou') : 'disponível';
-      return `<div class="cg"><span>${GR[g]}</span><span>${txt} <small style="color:var(--mut)">${sub} · cota ${nf(cota)}</small></span><div class="mb"><i style="left:0;width:${pct}%;background:${sd < 0 ? (R.resAberta ? '#e2524a' : '#f0a24b') : '#2f6fd6'}"></i></div></div>`; }).join('');
+      return `<tr><td>${GR[g]}</td><td class="r">${nf(cota)}</td><td class="r">${nf(usado)}</td><td class="r">${sd < 0 ? `<small>${R.resAberta ? 'passou da cota' : 'avançou'}</small>` : ''}<b class="${sd > 0 ? 'sp' : 'sn'}">${nf(sd)}</b></td></tr>
+        <tr class="cbar"><td colspan="4"><div class="mb"><i style="left:0;width:${pct}%;background:${sd < 0 ? '#1fa65a' : '#2f6fd6'}"></i></div></td></tr>`; }).join('');
     if (!linhas) return '';
-    return `<div class="pcard"><h4>${esc(c)}<small>${esc(cons(c))}</small></h4>${linhas}</div>`; }).join('')}</div>`;
+    const st = tc - tu;
+    return `<div class="pcard"><h4>${esc(c)}<small>${esc(cons(c))}</small></h4><table class="ctab"><thead><tr><th>Produto</th><th class="r">Cota dia</th><th class="r">Lançado</th><th class="r">Saldo</th></tr></thead><tbody>${linhas}</tbody>
+      <tfoot><tr><td>Total</td><td class="r">${nf(tc)}</td><td class="r">${nf(tu)}</td><td class="r"><b class="${st > 0 ? 'sp' : 'sn'}">${nf(st)}</b></td></tr></tfoot></table></div>`; }).join('')}</div>${livreFilialTxt(R, gs)}`;
+}
+function livreFilialTxt(R, gs) {
+  if (R.resAberta || R.passado) return '';
+  const L = gs.map(g => { const f = lin('filial','',g) || {}, rb = lin('reserva','',g) || {}; const sd = (+f.cota||0) - (+f.usado||0) - (R.bandAberta ? Math.max((+rb.cota||0) - (+rb.usado||0), 0) : 0);
+    return +f.cota && sd > 0 ? `${GR[g]} <b>${nf(sd)}</b>` : ''; }).filter(Boolean);
+  return L.length ? `<p class="sub cfl">Cotas abertas: ainda dá para avançar no saldo livre da filial — ${L.join(' · ')} L.</p>` : '';
 }
 function desenharPed() {
   const R = relogio(); const gs = gruposFil(); const fil = P.filiais.find(f => f.codigo === P.fil) || {};
@@ -2804,8 +2813,7 @@ function desenharPed() {
 
   const carts = [...new Set((P.painel?.linhas || []).filter(l => l.tipo === 'carteira').map(l => l.chave))].sort((a,b) => (a === 'BA') - (b === 'BA') || a.localeCompare(b));
   const cons = c => (S.resumo.find(r => r.carteira_codigo === c) || {}).consultor_nome || (c === 'BA' ? 'COF / BA · carteiras de fora' : '');
-  const ctab = carts.length ? cartoesCarteiras(R, gs, carts, cons) + `<details class="mut" style="margin-top:4px"><summary>Ver em tabela</summary><table class="ptab"><thead><tr><th>Carteira</th>${gs.map(g => `<th class="r">${GR[g]}</th>`).join('')}</tr></thead><tbody>
-    ${carts.map(c => `<tr><td><b>${esc(c)}</b><small>${esc(cons(c))}</small></td>${gs.map(g => { const l = lin('carteira', c, g); if (!l || !(+l.cota || +l.usado)) return '<td class="r mut">—</td>'; const sd = (+l.cota||0) - (+l.usado||0); return sd < 0 && !R.resAberta ? `<td class="r"><b class="avn">+${nf(-sd)}</b><small>avançou · cota ${nf(l.cota)}</small></td>` : cel(l.cota, l.usado); }).join('')}</tr>`).join('')}</tbody></table></details>`
+  const ctab = carts.length ? cartoesCarteiras(R, gs, carts, cons)
     : '<div class="empty">Nenhuma carteira sua tem peso nesta filial.</div>';
 
   const podeForm = podeLancar() && !R.passado;
