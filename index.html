@@ -3693,9 +3693,9 @@ function noelFaixa() {
   const rev = noelHoje() > NOEL.fimJanelas && !noelTeste, j = NOEL.jan;
   const txt = noelHoje() === NOEL.diaPremio && !noelTeste ? `🏆 <b>Dia da premiação do Larco Noel!</b> · Hoje a gente celebra quem mais abriu janelas e acumulou caixinhas. Parabéns a todo o time, e Feliz Natal! 🎄`
     : rev ? `🎆 <b>Contagem pro Réveillon</b> · faltam ${String(noelDiasRest()).replace('.', ',')} dias úteis para fechar a meta. Bora acender a estrela!`
-    : j ? `🎁 <b>${esc(j.titulo)}</b> · ${esc(j.desafio)} <small>Vale até o fechamento de hoje.</small>`
+    : j ? `🎁 <b>Desafio de hoje · ${esc(j.titulo)}</b> · ${esc(j.desafio)} <small>${j.presentes > 1 ? `Vale ${j.presentes} caixinhas · ` : ''}até o fechamento de hoje.</small>`
     : '🎄 <b>Larco Noel</b> · hoje não tem janela. Bata a meta do dia e acenda a sua bola!';
-  return `<div class="noel-faixa" id="noelFaixa"><span class="nf-t">${txt}</span><span class="nf-a">${j && !rev ? '<button type="button" class="nf-b sec" id="noelJan">Abrir janela</button>' : ''}<button type="button" class="nf-b" id="noelArv">🎄 Ver árvore</button></span></div>`;
+  return `<div class="noel-faixa" id="noelFaixa"><span class="nf-t">${txt}</span><span class="nf-a">${j && !rev ? '<button type="button" class="nf-b sec" id="noelJan">Ver detalhes</button>' : ''}<button type="button" class="nf-b" id="noelArv">🎄 Ver árvore</button></span></div>`;
 }
 function noelInjetar() {
   const hd = document.querySelector('#app header'); if (!hd || document.getElementById('noelFaixa')) return;
@@ -3726,7 +3726,8 @@ async function noelBoot() {
   NOEL.boot = true; await noelCarregar();
   const f = document.getElementById('noelFaixa'); if (f) f.remove(); noelInjetar();
   const h = noelHoje(); if (!NOEL.jan || (h > NOEL.fimJanelas && !noelTeste)) return;
-  const k = `larconoel_${h}_${S.me.id}`; try { if (localStorage.getItem(k) && !noelTeste) return; localStorage.setItem(k, '1'); } catch(e) {}
+  if (h !== NOEL.ini) return; // depois do 1º dia o desafio fica só na faixa (o popup voltava a cada atualização)
+  const k = `larconoel_${h}_${S.me.id}`; try { if (localStorage.getItem(k)) return; localStorage.setItem(k, '1'); } catch(e) {}
   noelPopup();
 }
 new MutationObserver(() => {
