@@ -272,6 +272,18 @@ th.mf-in,td.mf-in{background:#fff8ef}
 .acts{white-space:nowrap}.btn.sm.ok{background:var(--ok)}.btn.sm.sec{background:#fff;color:var(--g);border:1px solid var(--line)}
 .ptab tr.rb td{background:#fff6e6}
 main.eq.ped{margin-top:16px}
+
+.mdia{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;max-width:1320px;margin:0 auto 10px;padding:8px max(3vw,14px);font-size:13.5px;color:var(--ink)}.mdia>span{white-space:nowrap}.mdia b{color:var(--g)}.mdia .md-t{background:var(--g);color:#fff;border-radius:8px;padding:2px 9px;font-size:12.5px}.mdia .md-al b,.mdia .md-al{color:#b7791f}.mdia b.pos{color:var(--coral)}.mdia b.ok{color:var(--ok)}.mdia .md-r{margin-left:auto}
+.hchips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.hchips .chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font:600 13px Inter,sans-serif;cursor:pointer;color:var(--g)}.hchips .chip.on{background:var(--g);color:#fff;border-color:var(--g)}
+.tag.r{background:#e9f0ff;color:#1d3a6e}.tag.v{background:#fdecea;color:#b32a22}.tag.o{background:#fff1e3;color:#a85500}
+main.ext{max-width:560px;margin:0 auto;padding:12px 14px 40px}.x-top h2{margin:4px 0 0;font:700 22px Poppins,sans-serif;color:var(--g)}.x-top .sub{margin:2px 0 8px}.x-carts{display:flex;gap:6px;margin-bottom:8px}.x-carts .chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font:600 13px Inter,sans-serif;color:var(--g)}.x-carts .chip.on{background:var(--g);color:#fff}
+.x-k{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 12px}.x-k div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px;text-align:center}.x-k b{display:block;font:700 20px Poppins,sans-serif;color:var(--g)}.x-k span{font-size:11.5px;color:var(--mut)}
+.x-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:12px;box-shadow:0 4px 14px rgba(20,28,70,.05)}.x-card h3{margin:0 0 4px;font:700 16px Poppins,sans-serif;color:var(--g)}.x-h{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 6px}.x-h b{font:700 15px Poppins,sans-serif;color:var(--g)}.x-h small{color:var(--mut)}
+.x-prox{border:2px solid var(--or)}.x-ok{border-color:#bfe6cc;background:#effaf3}.x-nm{font:700 18px Poppins,sans-serif;color:var(--ink)}
+.x-big{display:block;width:100%;margin-top:10px;background:var(--or);color:#fff;border:0;border-radius:12px;padding:14px;font:700 16px Inter,sans-serif;cursor:pointer;text-align:center}
+.x-sec{display:block;width:100%;box-sizing:border-box;margin-top:8px;background:#fff;color:var(--g);border:1.5px solid var(--line);border-radius:12px;padding:11px;font:600 14px Inter,sans-serif;cursor:pointer;text-align:center;text-decoration:none}
+.x-ln{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:14px}.x-ln>div{flex:1;min-width:0}.x-ln b{display:block}.x-ln em{display:block;font-style:normal;font-size:12.5px;color:var(--mut)}.x-ln.ok b{color:var(--ok)}.x-ln.nx{background:#fff7ee;margin:0 -8px;padding:9px 8px;border-radius:8px}
+.x-n{width:26px;height:26px;border-radius:50%;background:#eef1f9;color:var(--g);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex:0 0 26px}.x-ln.ok .x-n{background:#d9f2df;color:var(--ok)}
 .central{margin-top:16px!important}.central .mstrip{grid-template-columns:repeat(6,minmax(0,1fr))}@media(max-width:900px){.central .mstrip{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .central .cent-top h2{margin:4px 0 0;font:700 22px Poppins,sans-serif;color:var(--g)}.central .cent-top{margin:6px 0 12px}
 .cent-av{border:1px solid #f3c77b;background:#fff7e8;border-radius:14px;padding:10px 14px;margin-bottom:14px}.cent-av.ok{border-color:#bfe6cc;background:#effaf3}.cent-av h3{margin:0 0 8px;font:700 14px Poppins,sans-serif;color:#8a5300}.cent-av.ok h3{margin:0;color:var(--ok)}
@@ -559,6 +571,7 @@ async function iniciar() {
   S.tab = S.gestao ? 'equipe' : 'hoje';
   try { S.pedLib = (await api('filiais?liberada_equipe=eq.true&select=codigo')).length > 0; } catch(e) { S.pedLib = true; }
   if (S.gestao) return telaCentral();
+  if (S.me.perfil === 'externo') return telaExterno();
   await abrir();
 }
 function sair() { try { localStorage.removeItem('larcocrm_rt'); } catch(e) {} Object.assign(S, {token:null, refresh:null, user:null, me:null}); telaLogin(); }
@@ -585,7 +598,7 @@ function render() {
   if (!S.cart) { $('#app').innerHTML = hdr + telaEquipe(); ligarHeader(); ligarEquipe(); return; }
   const r = resumoAtual(); const rows = S.rows;
   const fixa = r.aceita_prospect === false;
-  const nHoje = rows.filter(filaHoje).length, nRec = rows.filter(x => x.em_recuperacao).length, nPros = rows.filter(ehProsp).length;
+  const nHoje = rows.filter(filaHoje).length + (r.aceita_prospect === false ? 0 : prosHoje(rows).length), nRec = rows.filter(x => x.em_recuperacao).length, nPros = rows.filter(ehProsp).length;
   const pct = r.meta_m3 ? Math.min(100, 100 * r.projecao_m3 / r.meta_m3) : null;
   const kp = `<div class="kpis">
     <div class="kpi"><b>${nf(r.volume_mes)} m³</b><span>Vendido no mês</span></div>
@@ -604,8 +617,8 @@ function render() {
   const nav = `<nav class="tabs">${tabs.map(([k,l,n]) => `<button data-t="${k}" class="${S.tab===k?'on':''}">${l}${n?`<span class="n">${n}</span>`:''}${k==='recup'?` (${nRec})`:''}${k==='prosp'?` (${nPros})`:''}</button>`).join('')}</nav>`;
   const corpo = S.tab === 'rotas' ? `<div class="wrap" style="grid-template-columns:1fr"><div id="rotas" class="rotas"></div></div>` : S.tab === 'mapa' ? `<div class="wrap" style="grid-template-columns:1fr"><div>${legenda()}<div id="map"></div></div></div>` :
     `<div class="wrap"><div>${ferramentas()}<div class="list" id="lista"></div></div><div class="ficha" id="ficha"><div class="empty">Selecione um cliente na lista.</div></div></div>`;
-  $('#app').innerHTML = hdr + heroConsultor(r) + '<div id="rfBox"></div>' + kp + nav + `<main>${corpo}</main>`;
-  carregarRF(); carregarLarq();
+  $('#app').innerHTML = hdr + heroConsultor(r) + '<div id="rfBox"></div>' + kp + '<div id="mdBox"></div>' + nav + `<main>${corpo}</main>`;
+  carregarRF(); carregarLarq(); carregarMeuDia();
   ligarHeader();
   document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => { S.tab = b.dataset.t; S.sel = null; render(); });
   if (S.tab === 'rotas') { if (RT.cart !== S.cart) { RT.cart = S.cart; RT.modo = 'lista'; RT.ed = null; } telaRotas(); }
@@ -614,6 +627,7 @@ function render() {
 function irHome() {
   clearInterval(P.timer); S.view = null; S.sel = null; S.filtro = '';
   if (S.gestao) { S.cart = null; S.tab = 'equipe'; telaCentral(); }
+  else if (S.me.perfil === 'externo') telaExterno();
   else { S.cart = S.carteiras[0]; S.tab = 'hoje'; abrir(); }
   window.scrollTo(0, 0);
 }
@@ -690,9 +704,42 @@ function txtSugestao(xs, res) {
   const d = xs.map(x => sugerirRetorno(x, res)).sort()[0]; const dd = new Date(d + 'T12:00:00');
   return `Próximo contato sugerido: <b>${DOW[dd.getDay() === 0 ? 7 : dd.getDay()][0]}, ${dt(d)}</b>. ${xs.length > 1 ? 'Os postos voltam' : 'O cliente volta'} para a lista nesse dia.`;
 }
+
+/* Ligar hoje: prospects do dia (maiores no mercado, sem contato nos últimos 30 dias) e o tipo de cada ligação */
+const PROS_HOJE = 15;
+function prosHoje(rs) { const lim = new Date(hojeSP()); lim.setDate(lim.getDate() - 30); const li = isoD(lim);
+  return (rs || []).filter(x => ehProsp(x) && !(x.situacao === 'cliente' && x.ultima_compra) && +x.vmm_mercado > 0 && +x.vmm_mercado <= 400 && !feitoHoje(x) && !adiado(x) && !(x.ultimo_contato && dataSP(x.ultimo_contato) >= li))
+    .sort((a, b) => (+b.vmm_mercado || 0) - (+a.vmm_mercado || 0)).slice(0, PROS_HOJE); }
+const CAT_HOJE = [['compra','Compram hoje'],['ret','Retornos'],['parado','Parados e caindo'],['pend','Pendentes'],['pros','Prospects']];
+function catHoje(x) {
+  if (!(x.situacao === 'cliente' && filaHoje(x))) return 'pros';
+  if (retentar(x) || (x.proximo_contato && x.proximo_contato <= hojeISO())) return 'ret';
+  if (habHoje(x) || x.no_dia_de_comprar) return 'compra';
+  if (x.em_recuperacao || ['vermelho','amarelo'].includes(x.semaforo)) return 'parado';
+  return 'pend';
+}
+function chipsHoje() { const B = base(); const c = {}; B.forEach(x => { const k = catHoje(x); c[k] = (c[k] || 0) + 1; });
+  if (S.fHoje && !c[S.fHoje]) S.fHoje = '';
+  return `<div class="hchips"><button class="chip ${!S.fHoje ? 'on' : ''}" data-h="">Todos ${B.length}</button>${CAT_HOJE.filter(([k]) => c[k]).map(([k, l]) => `<button class="chip ${S.fHoje === k ? 'on' : ''}" data-h="${k}">${l} ${c[k]}</button>`).join('')}</div>`; }
+/* faixa do dia do consultor: mês, pedidos de hoje e saldo da cota */
+const MD = {k:null, t:0, d:null};
+async function carregarMeuDia() {
+  const box = $('#mdBox'); if (!box || !S.cart) return; const k = S.cart + '|' + hojeISO();
+  if (MD.k !== k || Date.now() - MD.t > 60000) { try { MD.d = await rpc('meu_dia', {p_carteira:S.cart, p_data:hojeISO()}); MD.k = k; MD.t = Date.now(); } catch(e) { box.innerHTML = ''; return; } }
+  if ($('#mdBox') !== box || MD.k !== k) return;
+  const D = MD.d || {}; const falta = Math.max(0, (+D.meta || 0) - (+D.vendido || 0)); const porDia = +D.dias_rest ? falta / D.dias_rest : null;
+  const GN = {GAS:'Gas', ETA:'Eta', S10:'S10', S500:'S500'};
+  box.innerHTML = `<div class="mdia"><b class="md-t">Hoje</b>
+    <span><b>${nf(D.n_ped)}</b> pedidos · <b>${nf(D.lancado, 1)} m³</b> lançados</span>
+    <span><b>${nf(D.faturado, 1)} m³</b> faturados</span>
+    ${+D.bloqueado?.n ? `<span class="md-al"><b>${nf(D.bloqueado.m3, 1)} m³</b> bloqueados (${D.bloqueado.n})</span>` : ''}
+    ${+D.aguardando?.n ? `<span class="md-al"><b>${D.aguardando.n}</b> aguardando aprovação</span>` : ''}
+    ${(D.cota || []).length ? `<span>saldo da sua cota: ${D.cota.map(c => `${GN[c.grupo] || c.grupo} <b class="${+c.saldo > 0 ? 'pos' : 'ok'}">${nf(c.saldo, 1)}</b>`).join(' · ')} m³</span>` : ''}
+    ${porDia != null && D.meta ? `<span class="md-r">para a meta: <b>${nf(porDia, porDia < 10 ? 1 : 0)} m³/dia</b> até o fim do mês</span>` : ''}</div>`;
+}
 function base() {
   const rs = S.rows;
-  if (S.tab === 'hoje') return rs.filter(filaHoje);
+  if (S.tab === 'hoje') { const f = rs.filter(filaHoje); return resumoAtual().aceita_prospect === false ? f : f.concat(prosHoje(rs).filter(x => !f.includes(x))); }
   if (S.tab === 'clientes') return rs.filter(x => x.situacao === 'cliente' && x.ultima_compra);
   if (S.tab === 'recup') return rs.filter(x => x.em_recuperacao);
   if (S.tab === 'prosp') return rs.filter(ehProsp);
@@ -726,7 +773,7 @@ function ferramentas() {
   return `<div class="tools"><input id="busca" placeholder="Buscar nome, CNPJ ou município" value="${esc(S.filtro)}" aria-label="Buscar">
     <select id="ordem" aria-label="Ordenar">${ordens.map(([k,l]) => `<option value="${k}" ${S.ordem===k?'selected':''}>${l}</option>`).join('')}</select>
     <select id="fcid" aria-label="Filtrar por cidade"><option value="">Todas as cidades</option>${listaCid().map(([c,n]) => `<option value="${esc(c)}" ${S.fCid===c?'selected':''}>${esc(c)} (${n})</option>`).join('')}</select>
-    <select id="fdist" aria-label="Filtrar por distribuidora"><option value="">Todas as distribuidoras</option>${listaDist().map(d => `<option ${S.fDist===d?'selected':''}>${esc(d)}</option>`).join('')}</select></div>`;
+    <select id="fdist" aria-label="Filtrar por distribuidora"><option value="">Todas as distribuidoras</option>${listaDist().map(d => `<option ${S.fDist===d?'selected':''}>${esc(d)}</option>`).join('')}</select></div>${S.tab === 'hoje' ? chipsHoje() : ''}`;
 }
 /* cidades da aba atual, com quantos clientes em cada (as maiores primeiro) */
 const cidNorm = m => (m || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -741,6 +788,7 @@ function ligarFerramentas() {
   if (S.tab === 'caca') { $('#perEv').onchange = e => { S.perEv = e.target.value; desenharLista(); }; $('#fdist').onchange = e => { S.fCaca = e.target.value; desenharLista(); }; $('#selAlvo').onchange = e => setAlvo(e.target.value); $('#trocaAlvo').onclick = () => setAlvo(null); return; }
   $('#fdist').onchange = e => { S.fDist = e.target.value; desenharLista(); };
   if ($('#fcid')) $('#fcid').onchange = e => { S.fCid = e.target.value; desenharLista(); };
+  document.querySelectorAll('.hchips .chip').forEach(b => b.onclick = () => { S.fHoje = b.dataset.h; document.querySelectorAll('.hchips .chip').forEach(z => z.classList.toggle('on', z === b)); desenharLista(); });
 }
 function listaDist() { const c = {}; Object.values(S.dist).forEach(d => (d.distribuidoras||[]).forEach(x => { if (x.d !== 'LARCO') c[x.d] = (c[x.d]||0) + 1; })); return Object.keys(c).sort((a,b) => c[b]-c[a]); }
 const compraDe = id => (S.dist[id]?.distribuidoras || []).filter(x => x.d !== 'LARCO');
@@ -749,10 +797,10 @@ function desenharLista() {
   if (S.tab === 'caca' && !S.alvo) { $('#lista').style.display = 'none'; return; } else $('#lista').style.display = '';
   const f = S.filtro.trim().toLowerCase();
   const caca = S.tab === 'caca';
-  let l = base().filter(x => caca || S.tab === 'ataque' || !S.fCid || cidNorm(x.municipio) === cidNorm(S.fCid)).filter(x => caca ? (!S.fCaca || (S.fCaca==='cli') === !!(x.situacao==='cliente'&&x.ultima_compra)) : (!S.fDist || compraDe(x.id).some(d => d.d === S.fDist))).filter(x => !f || (x.razao_social||'').toLowerCase().includes(f) || (x.cnpj||'').includes(f.replace(/\D/g,'')||'#') || (x.municipio||'').toLowerCase().includes(f));
+  let l = base().filter(x => S.tab !== 'hoje' || !S.fHoje || catHoje(x) === S.fHoje).filter(x => caca || S.tab === 'ataque' || !S.fCid || cidNorm(x.municipio) === cidNorm(S.fCid)).filter(x => caca ? (!S.fCaca || (S.fCaca==='cli') === !!(x.situacao==='cliente'&&x.ultima_compra)) : (!S.fDist || compraDe(x.id).some(d => d.d === S.fDist))).filter(x => !f || (x.razao_social||'').toLowerCase().includes(f) || (x.cnpj||'').includes(f.replace(/\D/g,'')||'#') || (x.municipio||'').toLowerCase().includes(f));
   const sem = {vermelho:0, amarelo:1, verde:2, sem_compra:3};
   const cmp = {
-    prio: (a,b) => (b.contato_pendente - a.contato_pendente) || (habHoje(b) - habHoje(a)) || (sem[a.semaforo]-sem[b.semaforo]) || ((b.volume_12m||0)-(a.volume_12m||0)),
+    prio: (a,b) => (S.tab === 'hoje' ? (catHoje(a) === 'pros') - (catHoje(b) === 'pros') : 0) || (b.contato_pendente - a.contato_pendente) || (habHoje(b) - habHoje(a)) || (sem[a.semaforo]-sem[b.semaforo]) || ((b.volume_12m||0)-(a.volume_12m||0)),
     vol: (a,b) => (b.volume_12m||0)-(a.volume_12m||0), dias: (a,b) => (b.dias_sem_comprar||0)-(a.dias_sem_comprar||0),
     nome: (a,b) => (a.razao_social||'').localeCompare(b.razao_social||''), mun: (a,b) => (a.municipio||'').localeCompare(b.municipio||''),
     vmm: (a,b) => (b.vmm_mercado||-1)-(a.vmm_mercado||-1) || (a.razao_social||'').localeCompare(b.razao_social||''),
@@ -771,7 +819,7 @@ function desenharLista() {
     const tags = (x.contato_pendente?'<span class="tag p">pendente</span>':'') + (hh?`<span class="tag d" title="Costuma comprar às ${esc(th)}">compra às ${esc(DOW[diaHoje()][1])}</span>`:'') + (x.no_dia_de_comprar?'<span class="tag d">dia de comprar</span>':'') + (caca ? (x.situacao==='cliente'&&x.ultima_compra?'<span class="tag d">cliente Larco</span>':'<span class="tag">prospect</span>') : cd.length?`<span class="tag c ${cd.some(d=>d.d==='PETROBAHIA')?'pb':''}">${esc(cd[0].d)}${cd.length>1?' +'+(cd.length-1):''}</span>`:'');
     const ev = caca ? evol(x.id) : null;
     const num = caca ? `<b class="alvo-v">${nf(volAlvo(x.id))} m³</b>na ${esc(S.alvo)}${ev?`<br><span class="evl">${spark(ev)} ${evTag(ev)}</span>`:volLarcoEsp(x.id)?`<br><span class="sub">Larco ${nf(volLarcoEsp(x.id))} m³</span>`:''}` : pros ? (x.vmm_mercado ? `<b>${nf(x.vmm_mercado)} m³</b>mercado/mês` : '<span class="sub">sem volume</span>') : `<b>${nf((x.volume_12m||0)/12,(x.volume_12m||0)/12<10?1:0)} m³</b>média/mês`;
-    return `<div class="row ${S.sel===x.id?'sel':''}" tabindex="0" data-id="${x.id}"><span class="dot ${x.semaforo}"></span><div><div class="nm">${esc(x.razao_social)}</div><div class="sub">${retentar(x)?'<span class="tag p">tentar de novo</span>':''}${tags}${sub}</div></div><div class="num">${num}</div>${S.tab==='hoje'?`<button type="button" class="wa-mini" data-wa="${x.id}" title="WhatsApp">💬</button>`:''}</div>`; };
+    return `<div class="row ${S.sel===x.id?'sel':''}" tabindex="0" data-id="${x.id}"><span class="dot ${x.semaforo}"></span><div><div class="nm">${esc(x.razao_social)}</div><div class="sub">${retentar(x)?'<span class="tag p">tentar de novo</span>':''}${S.tab === 'hoje' ? ({ret: retentar(x) ? '' : '<span class="tag r">retorno</span>', parado:'<span class="tag v">parado</span>', pros:'<span class="tag o">prospect</span>'})[catHoje(x)] || '' : ''}${tags}${sub}</div></div><div class="num">${num}</div>${S.tab==='hoje'?`<button type="button" class="wa-mini" data-wa="${x.id}" title="WhatsApp">💬</button>`:''}</div>`; };
   const SEMO = ['vermelho','amarelo','verde','sem_compra'];
   const cardGrupo = (g, itens, feito) => { const mem = membrosGrupo(g); const m3 = mem.reduce((a,x) => a + (x.volume_12m||0)/12, 0);
     const pior = SEMO.find(c => itens.some(x => x.semaforo === c)) || 'verde';
@@ -3305,6 +3353,104 @@ function desenharFat() {
     carregarFat(); });
 }
 
+/* ---------- MEU DIA DO EXTERNO (celular): rota de hoje, check-in, perto de mim ---------- */
+const EX = { rota:null, dia:1, ps:[], vis:{}, visMes:[], perto:null, pos:null };
+const diasEntre = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
+async function telaExterno(cart) {
+  S.view = 'externo'; clearInterval(P.timer);
+  if (cart) S.cart = cart; if (!S.cart) S.cart = S.carteiras[0];
+  $('#app').innerHTML = `<header><button type="button" class="brand home" id="bHome" title="Meu dia"><img class="lgimg" src="${LOGO_W}" alt="Larco"><span class="crm">CRM</span></button><span class="sp"></span>
+    <button class="btn sec" id="xCart">Carteira completa</button><button class="btn sec" id="bSair">Sair</button></header><main class="ext" id="xMain"><div class="empty">Carregando seu dia…</div></main>`;
+  $('#bSair').onclick = () => { S.view = null; sair(); };
+  $('#bHome').onclick = () => telaExterno();
+  $('#xCart').onclick = () => { S.view = null; S.tab = 'hoje'; abrir(); };
+  await carregarExterno();
+}
+async function carregarExterno() {
+  const h = hojeISO(), c = encodeURIComponent(S.cart);
+  try {
+    const d0 = h.slice(0, 8) + '01';
+    const [rows, rotas, vis] = await Promise.all([
+      api(`v_cliente_resumo?carteira_codigo=eq.${c}&select=id,cnpj,razao_social,municipio,uf,segmento,situacao,etapa_funil,telefone,ddd,email,contato_nome,bandeira,grupo_economico,endereco,bairro,lat,lon,ultima_compra,volume_12m,volume_90d,volume_mes,produtos,ciclo_dias,dias_sem_comprar,ultimo_contato,ultimo_resultado,proximo_contato,semaforo,no_dia_de_comprar,contato_pendente,em_recuperacao,vmm_mercado,potencial_m3_mes,situacao_cadastro,origem`),
+      api(`rotas?carteira=eq.${c}&status=neq.cancelada&data_ini=lte.${h}&select=*,rota_paradas(id,dia,ordem,cliente_id,motivo)&order=data_ini.desc,id.desc&limit=10`),
+      api(`visitas?carteira=eq.${c}&usuario_id=eq.${S.me.id}&inicio=gte.${d0}&select=id,cliente_id,parada_id,inicio,resultado,preco_gas,preco_eta,preco_s10,preco_s500&order=inicio.desc`)]);
+    S.rows = rows; RT._c = null;
+    EX.rota = rotas.find(r => diasEntre(r.data_ini, h) < (r.dias || 1)) || null;
+    EX.dia = EX.rota ? diasEntre(EX.rota.data_ini, h) + 1 : 1;
+    EX.ps = EX.rota ? (EX.rota.rota_paradas || []).filter(p => p.dia === EX.dia).sort((a, b) => a.ordem - b.ordem) : [];
+    EX.visMes = vis; EX.vis = {}; vis.forEach(v => { if (v.parada_id) EX.vis[v.parada_id] = v; });
+  } catch(e) { $('#xMain').innerHTML = `<div class="empty">Não foi possível carregar o seu dia. ${esc(errTxt(e))}</div>`; return; }
+  desenharExterno();
+}
+function desenharExterno() {
+  const h = hojeISO(), r = resumoAtual(), nome = (S.me.nome || '').split(' ')[0];
+  const visHoje = EX.visMes.filter(v => dataSP(v.inicio) === h);
+  const comPreco = visHoje.filter(v => v.preco_gas || v.preco_eta || v.preco_s10 || v.preco_s500).length;
+  const prosVis = visHoje.filter(v => { const x = cliPorId(v.cliente_id); return x && ehProsp(x); }).length;
+  const prox = EX.ps.find(p => !EX.vis[p.id]);
+  const px = prox ? cliPorId(prox.cliente_id) : null;
+  const dist = x => { const p = x && posCli(x); const k = p && EX.pos ? kmEntre(EX.pos, p) : null; return k != null ? ` · ${nf(k, k < 10 ? 1 : 0)} km` : ''; };
+  const motivoCli = x => !x ? '' : ehProsp(x) ? `prospect${+x.vmm_mercado ? ` · ${nf(x.vmm_mercado)} m³/mês no mercado` : ''}` : x.em_recuperacao || x.semaforo === 'vermelho' ? `parado há ${x.dias_sem_comprar} dias` : x.ultima_compra ? `cliente · última compra ${dt(x.ultima_compra)}` : 'cliente';
+  // resultado das visitas do mês: compraram depois da visita
+  const prim = {}; EX.visMes.forEach(v => { const d = dataSP(v.inicio); if (!prim[v.cliente_id] || d < prim[v.cliente_id]) prim[v.cliente_id] = d; });
+  const compraram = Object.entries(prim).filter(([id, d]) => { const x = cliPorId(+id); return x && x.ultima_compra && x.ultima_compra > d; });
+  const cartSel = S.carteiras.length > 1 ? `<div class="x-carts">${S.carteiras.map(c => `<button class="chip ${c === S.cart ? 'on' : ''}" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : '';
+  const pct = r.meta_m3 ? 100 * r.projecao_m3 / r.meta_m3 : null;
+  $('#xMain').innerHTML = `
+    <div class="x-top"><h2>${saudacao()}, ${esc(nome)}</h2><p class="sub">${esc(S.cart)} · ${new Date(h + 'T12:00:00').toLocaleDateString('pt-BR', {weekday:'long', day:'numeric', month:'long'})}</p>${cartSel}</div>
+    <div class="x-k"><div><b>${visHoje.length}${EX.ps.length ? ` de ${EX.ps.length}` : ''}</b><span>visitas hoje</span></div><div><b>${comPreco}</b><span>com preço</span></div><div><b>${prosVis}</b><span>prospects visitados</span></div></div>
+    ${!EX.rota ? `<div class="x-card"><h3>Sem rota para hoje</h3><p class="sub">Monte a sua rota para o CRM organizar as paradas, ou use "Perto de mim" para escolher postos daqui.</p><button class="x-big" id="xNova">Montar rota</button></div>`
+      : px ? `<div class="x-card x-prox"><p class="x-h"><b>Próxima visita</b><small>parada ${EX.ps.indexOf(prox) + 1} de ${EX.ps.length}</small></p>
+        <div class="x-nm">${esc(px.razao_social)}</div><div class="sub">${esc(px.municipio || '')}${dist(px)} · ${esc(prox.motivo || motivoCli(px))}</div>
+        <button class="x-big" id="xCheck">📍 Fazer check-in</button>${posCli(px) ? `<a class="x-sec" href="https://www.google.com/maps/dir/?api=1&destination=${posCli(px).join(',')}" target="_blank" rel="noopener">🗺️ Abrir no mapa</a>` : ''}</div>`
+      : `<div class="x-card x-ok"><h3>✓ Rota de hoje concluída</h3><p class="sub">Todas as ${EX.ps.length} paradas visitadas. Gere o PDF para compartilhar.</p></div>`}
+    ${EX.rota ? `<div class="x-card"><p class="x-h"><b>Minha rota de hoje</b><small>${esc(EX.rota.nome || '')}${EX.rota.dias > 1 ? ` · dia ${EX.dia}` : ''}</small></p>
+      ${EX.ps.map((p, i) => { const x = cliPorId(p.cliente_id) || {razao_social:'Posto fora da carteira'}; const v = EX.vis[p.id];
+        return `<div class="x-ln ${v ? 'ok' : ''} ${p === prox ? 'nx' : ''}"><span class="x-n">${v ? '✓' : i + 1}</span><div><b>${esc(x.razao_social)}</b><em>${v ? `check-in ${new Date(v.inicio).toLocaleTimeString('pt-BR', {timeZone:'America/Sao_Paulo', hour:'2-digit', minute:'2-digit'})} · ${RES_VIS[v.resultado] || v.resultado || ''}` : esc(x.municipio || '') + dist(x)}</em></div>
+          ${!v && p !== prox ? `<button class="lnk" data-chk="${p.id}">check-in</button>` : ''}</div>`; }).join('') || '<div class="empty">Nenhuma parada para hoje.</div>'}
+      <button class="x-sec" id="xRota">${visHoje.length ? '📄 Gerar PDF e ver a rota completa' : 'Ver a rota completa'}</button></div>` : ''}
+    <div class="x-card"><p class="x-h"><b>Perto de mim</b><small>até 10 km</small></p><div id="xPerto">${EX.perto ? '' : '<button class="x-sec" id="xGps">📡 Mostrar postos perto de mim</button>'}</div></div>
+    <div class="x-card"><p class="x-h"><b>Resultado das minhas visitas</b><small>${new Date(h + 'T12:00:00').toLocaleDateString('pt-BR', {month:'long'})}</small></p>
+      <div class="x-ln"><div><b>${nf(Object.keys(prim).length)} postos visitados</b><em>${compraram.length ? `${compraram.length} compraram depois da visita: ${compraram.slice(0, 4).map(([id]) => esc(cliPorId(+id).razao_social)).join(', ')}${compraram.length > 4 ? '…' : ''}` : 'nenhum comprou depois da visita ainda'}</em></div></div></div>
+    ${r.meta_m3 ? `<div class="x-card"><p class="x-h"><b>${esc(S.cart)} no mês</b></p><div class="sub">${nf(r.volume_mes)} m³ vendidos · meta ${nf(r.meta_m3)} m³ · rumo <b>${nf(pct, 0)}%</b></div></div>` : ''}`;
+  document.querySelectorAll('.x-carts .chip').forEach(b => b.onclick = () => { S.cart = b.dataset.c; EX.perto = null; carregarExterno(); });
+  const depois = () => carregarExterno();
+  if ($('#xCheck')) $('#xCheck').onclick = () => abrirVisita(px, prox.id, depois);
+  document.querySelectorAll('[data-chk]').forEach(b => b.onclick = () => { const p = EX.ps.find(z => z.id === +b.dataset.chk); abrirVisita(cliPorId(p.cliente_id), p.id, depois); });
+  if ($('#xRota')) $('#xRota').onclick = () => { S.view = null; S.tab = 'rotas'; RT.cart = S.cart; RT.modo = 'ver'; RT.ver = EX.rota; RT.dia = EX.dia; abrir(); };
+  if ($('#xNova')) $('#xNova').onclick = () => { S.view = null; S.tab = 'rotas'; RT.cart = S.cart; RT.modo = 'lista'; abrir(); };
+  if ($('#xGps')) $('#xGps').onclick = () => pertoDeMim();
+  if (EX.perto) desenharPerto();
+}
+function pertoDeMim() {
+  const box = $('#xPerto'); if (!navigator.geolocation) { box.innerHTML = '<div class="sub">Este aparelho não informa a localização.</div>'; return; }
+  box.innerHTML = '<div class="sub">Pegando sua localização…</div>';
+  navigator.geolocation.getCurrentPosition(p => { EX.pos = [p.coords.latitude, p.coords.longitude]; EX.perto = true; desenharExterno(); },
+    () => { box.innerHTML = '<div class="sub">Não foi possível pegar a localização. Libere o acesso à localização para o CRM e tente de novo.</div><button class="x-sec" id="xGps">Tentar de novo</button>'; $('#xGps').onclick = pertoDeMim; },
+    {enableHighAccuracy:true, timeout:15000, maximumAge:60000});
+}
+function desenharPerto() {
+  const box = $('#xPerto'); if (!box || !EX.pos) return;
+  const naRota = new Set(EX.ps.map(p => p.cliente_id)), visHoje = new Set(EX.visMes.filter(v => dataSP(v.inicio) === hojeISO()).map(v => v.cliente_id));
+  const L = (S.rows || []).map(x => ({x, p:posCli(x)})).filter(o => o.p && exato(o.x) && !naRota.has(o.x.id) && !visHoje.has(o.x.id))
+    .map(o => ({...o, km:kmEntre(EX.pos, o.p), tipo: ehProsp(o.x) && +o.x.vmm_mercado > 0 ? 'pros' : (o.x.em_recuperacao || ['vermelho','amarelo'].includes(o.x.semaforo)) && o.x.ultima_compra ? 'par' : null}))
+    .filter(o => o.tipo && o.km <= 10).sort((a, b) => a.km - b.km).slice(0, 8);
+  box.innerHTML = L.length ? L.map(o => `<div class="x-ln"><div><b>${esc(o.x.razao_social)}</b><em>${o.tipo === 'pros' ? `prospect · ${nf(o.x.vmm_mercado)} m³/mês no mercado` : `parado há ${o.x.dias_sem_comprar} dias`} · ${nf(o.km, o.km < 10 ? 1 : 0)} km</em></div>
+      <button class="lnk" data-add="${o.x.id}">+ rota</button><button class="lnk" data-vis1="${o.x.id}">check-in</button></div>`).join('')
+    : '<div class="sub">Nenhum prospect ou cliente parado a até 10 km com localização exata.</div>';
+  box.querySelectorAll('[data-add]').forEach(b => b.onclick = async () => { b.disabled = true; try { await addNaRota(+b.dataset.add); toast('Incluído na rota de hoje'); await carregarExterno(); } catch(e) { b.disabled = false; toast(errTxt(e)); } });
+  box.querySelectorAll('[data-vis1]').forEach(b => b.onclick = () => abrirVisita(cliPorId(+b.dataset.vis1), null, () => carregarExterno()));
+}
+async function addNaRota(cid) {
+  const x = cliPorId(cid), mot = x && ehProsp(x) ? 'Perto de mim · prospect' : 'Perto de mim · cliente parado';
+  if (!EX.rota) {
+    const [r] = await api('rotas?select=id', {method:'POST', headers:{Prefer:'return=representation'}, body:JSON.stringify({carteira:S.cart, nome:`Rota de ${dt(hojeISO()).slice(0, 5)}`, tipo:'propria', base:x ? `${x.municipio || ''}/${x.uf || ''}` : null, raio_km:10, data_ini:hojeISO(), dias:1})});
+    await api('rota_paradas', {method:'POST', headers:{Prefer:'return=minimal'}, body:JSON.stringify({rota_id:r.id, dia:1, ordem:1, cliente_id:cid, motivo:mot})});
+    return;
+  }
+  const ord = Math.max(0, ...(EX.rota.rota_paradas || []).filter(p => p.dia === EX.dia).map(p => p.ordem)) + 1;
+  await api('rota_paradas', {method:'POST', headers:{Prefer:'return=minimal'}, body:JSON.stringify({rota_id:EX.rota.id, dia:EX.dia, ordem:ord, cliente_id:cid, motivo:mot})});
+}
 /* ---------- CENTRAL (tela inicial da supervisão e gerência) ---------- */
 const C = { D:null, G:null, F:null, timer:null };
 async function telaCentral() {
