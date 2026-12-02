@@ -280,7 +280,7 @@ main.eq.ped{margin-top:16px}
 
 .est-emp .emp-h{display:flex;align-items:center;justify-content:space-between;background:#e8833a;color:#fff;margin:-14px -16px 12px;padding:12px 16px;border-radius:15px 15px 0 0}.est-emp{margin-bottom:12px}.est-emp .emp-h h3{color:#fff;margin:0}.est-emp .emp-h .btn{background:#fff;color:#c4621c;border-color:#fff}
 .emp-g{margin-bottom:12px}.emp-gh{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;justify-content:space-between;margin:4px 0 6px}.emp-gh>b{color:var(--g)}.emp-gh span{font-size:12.5px;color:var(--mut)}.emp-gh span b{color:var(--ink)}
-.emp-tab{table-layout:fixed;width:100%}.emp-tab th:nth-child(1){width:34%}.emp-tab th:nth-child(2){width:24%}.emp-tab th:nth-child(3){width:14%}.emp-tab td small{display:block;font-size:11.5px;color:var(--mut)}.emp-tab tr.clk{cursor:pointer}.emp-tab tr.clk:hover td{background:#f6f8fc}.emp-tab tr.st-devolvido td,.emp-tab tr.st-cancelado td{opacity:.6}
+.emp-tab{table-layout:fixed;width:100%}.emp-tab th:nth-child(1){width:26%}.emp-tab th:nth-child(2){width:18%}.emp-tab th:nth-child(3){width:12%}.emp-tab th:nth-child(5){width:16%}.emp-tab td small{display:block;font-size:11.5px;color:var(--mut)}.emp-tab tr.clk{cursor:pointer}.emp-tab tr.clk:hover td{background:#f6f8fc}.emp-tab tr.st-devolvido td,.emp-tab tr.st-cancelado td{opacity:.6}
 .emp-st{display:inline-block;border-radius:999px;padding:2px 9px;font:600 12px Inter,sans-serif;background:#fdecea;color:#b32a22}.emp-st.parcial{background:#fff1e3;color:#a85500}.emp-st.devolvido{background:#e3f5ea;color:#1a7f45}.emp-st.cancelado{background:#eef1f7;color:var(--mut)}
 .emp-tp{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}.emp-tp .chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font:600 13px Inter,sans-serif;cursor:pointer;color:var(--g)}.emp-tp .chip.on{background:var(--g);color:#fff;border-color:var(--g)}
 .est-m label{display:block;margin:8px 0;font-size:13px;color:var(--mut)}.est-m label input:not(.est-in),.est-m label select{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;font:14px Inter,sans-serif}.est-m label .est-in{display:block;width:100%;box-sizing:border-box;margin-top:4px}.emp-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -1943,7 +1943,7 @@ async function carregarEst() {
   const m = $('#estMain'); if (!m) return;
   const tids = EST.terms.filter(t => t.filial === EST.fil).map(t => t.id); const d30 = new Date(hojeSP()); d30.setDate(d30.getDate() - 30);
   try { [EST.D, EST.emp] = await Promise.all([rpc('estoque_painel', {p_data: EST.data, p_filial: EST.fil}),
-      tids.length ? api(`estoque_emprestimos?terminal_id=in.(${tids.join(',')})&or=(status.in.(aberto,parcial),atualizado_em.gte.${iso(d30)})&order=data.desc,id.desc`).catch(() => []) : []]); }
+      tids.length ? api(`v_estoque_emprestimos?terminal_id=in.(${tids.join(',')})&or=(status.in.(aberto,parcial),atualizado_em.gte.${iso(d30)})&order=data.desc,id.desc`).catch(() => []) : []]); }
   catch(e) { m.innerHTML = `<div class="empty">Não consegui carregar o estoque: ${esc(e.message||'')}</div>`; return; }
   desenharEst();
 }
@@ -1997,10 +1997,11 @@ function cartaoEmp() {
     const aberto = {}; xs.filter(e => ['aberto','parcial'].includes(e.status)).forEach(e => aberto[e.produto] = (aberto[e.produto] || 0) + (+e.litros - +e.devolvido));
     const tot = Object.entries(aberto).map(([p, v]) => `${EST_PN[p] || p} <b>${m3(v)} m³</b>`).join(' · ');
     return `<div class="emp-g"><div class="emp-gh"><b>${tit}</b>${tot ? `<span>em aberto: ${tot}</span>` : ''}</div>
-      ${xs.length ? `<table class="ptab emp-tab"><thead><tr><th>Cia</th><th>Produto</th><th class="r">Volume</th><th>Status</th></tr></thead><tbody>
+      ${xs.length ? `<table class="ptab emp-tab"><thead><tr><th>Cia</th><th>Produto</th><th class="r">Volume</th><th>Status</th><th>Atualizado</th></tr></thead><tbody>
         ${xs.map(e => { const falta = +e.litros - +e.devolvido;
-          return `<tr class="${podeEst() ? 'clk' : ''} st-${e.status}" ${podeEst() ? `data-emp="${e.id}" tabindex="0" title="Atualizar este empréstimo"` : ''}><td><b>${esc(e.cia)}</b><small>${dt(e.data)}${variosT ? ' · ' + esc(nomeT(e.terminal_id)) : ''}</small></td><td>${EST_PN[e.produto] || esc(e.produto)}</td>
-            <td class="r">${m3(e.litros)} m³</td><td><span class="emp-st ${e.status}">${EMP_ST[e.status]}</span>${e.status === 'parcial' ? `<small>${tipo === 'recebido' ? 'falta devolver' : 'falta receber'} ${m3(falta)} m³</small>` : ''}${e.obs ? `<small>${esc(e.obs)}</small>` : ''}</td></tr>`; }).join('')}</tbody></table>`
+          return `<tr class="${podeEst() ? 'clk' : ''} st-${e.status}" ${podeEst() ? `data-emp="${e.id}" tabindex="0" title="Atualizar este empréstimo"` : ''}><td><b>${esc(e.cia)}</b><small>emprestado em ${dt(e.data)}${variosT ? ' · ' + esc(nomeT(e.terminal_id)) : ''}</small></td><td>${EST_PN[e.produto] || esc(e.produto)}</td>
+            <td class="r">${m3(e.litros)} m³</td><td><span class="emp-st ${e.status}">${EMP_ST[e.status]}</span>${e.status === 'parcial' ? `<small>${tipo === 'recebido' ? 'falta devolver' : 'falta receber'} ${m3(falta)} m³</small>` : ''}${e.obs ? `<small>${esc(e.obs)}</small>` : ''}</td>
+            <td>${new Date(e.atualizado_em).toLocaleString('pt-BR', {timeZone:'America/Sao_Paulo', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}).replace(',', ' às')}${e.atualizado_nome ? `<small>${esc(e.atualizado_nome.split(' ')[0])}</small>` : ''}</td></tr>`; }).join('')}</tbody></table>`
         : `<p class="sub">${vazio}</p>`}</div>`; };
   return `<section class="card est-emp"><div class="emp-h"><h3>Empréstimos</h3>${podeEst() ? '<button class="btn sm" data-emp="novo">+ Empréstimo</button>' : ''}</div>
     ${bloco('recebido', 'Recebemos · a devolver', 'Nenhum empréstimo recebido em aberto.')}${bloco('cedido', 'Cedemos · a receber', 'Nenhum empréstimo cedido em aberto.')}
