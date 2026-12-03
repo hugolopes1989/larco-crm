@@ -586,7 +586,7 @@ async function iniciar() {
   S.cart = S.gestao ? null : S.carteiras[0];
   S.tab = S.gestao ? 'equipe' : 'hoje';
   try { S.pedLib = (await api('filiais?liberada_equipe=eq.true&select=codigo')).length > 0; } catch(e) { S.pedLib = true; }
-  if (S.gestao) return telaCentral();
+  if (S.gestao) { const r = await telaCentral(); if (SICOF_PEND && S.me.perfil === 'supervisor') atualizaSicofCrm(); return r; }
   if (S.me.perfil === 'externo' && !diaInterno()) return telaExterno();
   await abrir();
 }
@@ -3913,6 +3913,27 @@ async function noelArvore() {
 }
 
 /* ---------- START ---------- */
+let SICOF_PEND = null;
+try { if (String(window.name).startsWith('LARCO_ALL:')) { SICOF_PEND = JSON.parse(window.name.slice(10)); } } catch(e) {}
+try { window.name = ''; } catch(e) {}
+async function atualizaSicofCrm() {
+  const linhas = SICOF_PEND; SICOF_PEND = null; if (!linhas) return;
+  const d = document.createElement('div'); d.className = 'modal';
+  d.innerHTML = `<div class="mbox"><h3>🔄 Atualizando com o SICOF…</h3><p class="sub">${linhas.length} linhas vindas do Qlik. Aguarde.</p></div>`;
+  document.body.appendChild(d);
+  try {
+    const r = await rpc('atualizar_sicof', {p_linhas: linhas});
+    const sy = r.sync || [], ng = r.neg || [];
+    const lin = x => `<li><b>${esc(x.cart || '')}</b> · ${esc(x.cli || '')}: ${esc(x.prod || '')} <span class="mut">(${esc(x.acao || '')})</span></li>`;
+    d.innerHTML = `<div class="mbox"><h3>✅ CRM atualizado</h3><p class="sub">Lote ${esc(r.lote || '')} · ${r.linhas || 0} linhas do SICOF.</p>
+      ${sy.length ? `<p><b>Mudanças (${sy.length})</b></p><ul style="max-height:40vh;overflow:auto;padding-left:18px">${sy.map(lin).join('')}</ul>` : '<p>Nenhuma mudança nos pedidos.</p>'}
+      ${ng.length ? `<p style="color:#c0392b"><b>⚠ Saldo negativo:</b> ${ng.filter(n => n.onde !== 'filial').map(n => `${esc(n.onde)} ${esc(n.grupo)} ${nf(n.saldo / 1000, 1)} m³`).join(' · ')}</p>` : '<p>Nenhum terminal com saldo negativo.</p>'}
+      <div class="mact"><button class="btn" id="asOk">Fechar</button></div></div>`;
+  } catch(e) {
+    d.innerHTML = `<div class="mbox"><h3>⚠ Não atualizou</h3><p>${esc(e.message || 'Erro')}</p><p class="sub">Nada foi alterado. Confira se o Qlik está logado e tente de novo.</p><div class="mact"><button class="btn" id="asOk">Fechar</button></div></div>`;
+  }
+  d.querySelector('#asOk').onclick = () => { d.remove(); location.reload(); };
+}
 (async () => {
   let rt = null; try { rt = localStorage.getItem('larcocrm_rt'); } catch(e) {}
   if (rt) { try { await auth({refresh_token:rt}, 'refresh_token'); await iniciar(); return; } catch(e) {} }
