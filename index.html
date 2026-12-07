@@ -514,6 +514,7 @@ var.mtv{font-style:normal;display:inline}
 .pv-l{margin:4px 0}@media(max-width:700px){.pv-lista{grid-template-columns:1fr}}
 .pendbtn{cursor:pointer;border:0;font:inherit;text-decoration:underline}
 tr.realce td{background:#FFE7CC !important;transition:background 1s}
+tr.cofba td{background:#FFF1E2}
 </style>
 </head>
 <body>
@@ -3145,6 +3146,8 @@ async function abrirCota() {
   const vC = (t,g) => { const c = cot.find(x => x.terminal_id === t && x.grupo === g); return c ? nf(c.litros) : ''; };
   const vR = (c, g) => { const r = res.find(x => x.carteira === c && x.grupo === g); const s = sug.find(x => x.carteira === c && x.grupo === g); return r ? (+r.litros ? nf(r.litros) : '') : s ? nf(s.litros) : ''; };
   const sR = (c, g) => { const s = sug.find(x => x.carteira === c && x.grupo === g); return s ? nf(s.litros) : '0'; };
+  const PES = {}; try { (await api(`pesos?filial=eq.${P.fil}&valido_desde=lte.${P.data}&select=carteira,grupo,peso,valido_desde&order=valido_desde.desc`)).forEach(p => { const k = p.carteira + '|' + p.grupo; if (!(k in PES)) PES[k] = +p.peso || 0; }); } catch(e) {}
+  const pcarts = [...new Set(Object.keys(PES).filter(k => PES[k] > 0).map(k => k.split('|')[0]))].sort((a, b) => (b === 'BA') - (a === 'BA') || a.localeCompare(b));
   let PL = null, EP = null;
   try { [PL, EP] = await Promise.all([rpc('cota_planejamento', {p_data:P.data, p_filial:P.fil}).catch(() => null), rpc('estoque_painel', {p_data:P.data, p_filial:P.fil}).catch(() => null)]); } catch(e) {}
   // estoque em produto final que dá para vender hoje, por terminal (litros): gasolina C = 68% A + 32% anidro; diesel B = 85% A + 15% B100 (B100 dividido entre S10 e S500); etanol = hidratado. Margem de 30 m³ por produto e terminal.
@@ -3178,6 +3181,10 @@ async function abrirCota() {
     <div class="scroll"><table class="ptab"><thead><tr><th>Terminal</th>${gs.map(g => `<th class="r">${GR[g]}</th>`).join('')}</tr></thead><tbody>
     ${ts.map(t => `<tr><td><b>${esc(t.nome)}</b></td>${gs.map(g => t.grupos.includes(g) ? `<td class="r"><input class="mi" inputmode="numeric" data-t="${t.id}" data-g="${g}" value="${vC(t.id,g)}">${vendT[t.id] && vendT[t.id][g] != null ? `<small data-ev="${t.id}|${g}">estoque p/ vender ${nf(vendT[t.id][g])}</small>` : ''}</td>` : '<td class="r mut">—</td>').join('')}</tr>`).join('')}
     </tbody></table></div>
+    ${pcarts.length ? `<h3 style="margin-top:14px">Quanto fica para cada carteira <small class="sub">m³ · prévia com a cota e as reservas digitadas</small></h3>
+    <div class="scroll"><table class="ptab cprev"><thead><tr><th>Carteira</th>${gs.map(g => `<th class="r">${GR[g]}</th>`).join('')}<th class="r">Total</th></tr></thead><tbody>
+    ${pcarts.map(c => `<tr${c === 'BA' ? ' class="cofba"' : ''}><td><b>${c === 'BA' ? 'COF / BA' : esc(c)}</b>${c === 'BA' ? '<small>carteiras de fora</small>' : ''}</td>${gs.map(g => `<td class="r" data-pc="${esc(c)}|${g}">–</td>`).join('')}<td class="r" data-pct="${esc(c)}">–</td></tr>`).join('')}
+    </tbody></table></div><p class="sub">Cota de cada carteira = (cota do produto na filial − reserva das bandeiras) × peso da carteira. Depois das 14:00 a sobra das reservas volta e as cotas crescem.</p>` : ''}
     <h3 style="margin-top:14px">Reserva das bandeiras por carteira <small class="sub">vale até 14:00</small></h3>
     ${rcarts.length ? `<div class="scroll"><table class="ptab"><thead><tr><th>Carteira</th>${gs.map(g => `<th class="r">${GR[g]}</th>`).join('')}</tr></thead><tbody>${rcarts.map(c => `<tr class="rb"><td><b>${esc(c)}</b></td>${gs.map(g => `<td class="r"><input class="mi" inputmode="numeric" data-rc="${esc(c)}" data-r="${g}" value="${vR(c, g)}"><small>sugestão ${sR(c, g)}</small></td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<div class="empty">Nenhuma carteira com cliente bandeira comprando nesta filial neste dia da semana.</div>'}
     <p class="sub">A sugestão é a média do que os clientes bandeira Larco de cada carteira compraram nas últimas 8 ${esc(dsem)}s nesta filial, arredondada para cima. Cada carteira só usa a própria reserva; às 14:00 a sobra volta para todos.</p>
@@ -3186,7 +3193,12 @@ async function abrirCota() {
   const avisoT = () => d.querySelectorAll('[data-ev]').forEach(sm => { const [t, g] = sm.dataset.ev.split('|'); const i = d.querySelector(`input[data-t="${t}"][data-g="${g}"]`); sm.classList.toggle('atr', +(i.value || '').replace(/\D/g, '') > vendT[t][g]); });
   const somaLib = () => { avisoT(); gs.forEach(g => { const td = d.querySelector(`td[data-lib="${g}"]`); if (!td) return;
     const l = [...d.querySelectorAll(`input[data-t][data-g="${g}"]`)].reduce((a, i) => a + +(i.value || '').replace(/\D/g, ''), 0), sg = plSug(g);
-    td.innerHTML = `${m3c(l)}${sg ? `<small class="${l >= sg * 0.995 ? 'ok' : 'atr'}">${l >= sg * 0.995 ? '✓ cobre a sugerida' : `faltam ${m3c(sg - l)}`}</small>` : ''}`; }); };
+    td.innerHTML = `${m3c(l)}${sg ? `<small class="${l >= sg * 0.995 ? 'ok' : 'atr'}">${l >= sg * 0.995 ? '✓ cobre a sugerida' : `faltam ${m3c(sg - l)}`}</small>` : ''}`; });
+    const tot = {}; gs.forEach(g => { const l = [...d.querySelectorAll(`input[data-t][data-g="${g}"]`)].reduce((a, i) => a + +(i.value || '').replace(/\D/g, ''), 0);
+      const r = [...d.querySelectorAll(`input[data-r="${g}"]`)].reduce((a, i) => a + +(i.value || '').replace(/\D/g, ''), 0); tot[g] = Math.max(l - r, 0); });
+    pcarts.forEach(c => { let t = 0; gs.forEach(g => { const td = d.querySelector(`td[data-pc="${c}|${g}"]`); if (!td) return; const v = Math.round((PES[c + '|' + g] || 0) * tot[g]); t += v;
+      td.innerHTML = v ? `${m3c(v)}<small>${nf(100 * (PES[c + '|' + g] || 0), 1)}%</small>` : '<span class="mut">0</span>'; });
+      const tt = d.querySelector(`td[data-pct="${c}"]`); if (tt) tt.innerHTML = `<b>${m3c(t)}</b>`; }); };
   d.querySelectorAll('input.mi').forEach(i => i.oninput = () => { i.value = i.value.replace(/\D/g,'').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); somaLib(); });
   somaLib();
   d.querySelector('#cX').onclick = () => d.remove();
