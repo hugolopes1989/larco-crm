@@ -512,6 +512,8 @@ var.mtv{font-style:normal;display:inline}
 .pv-eq tr.zero td{opacity:.65}.pv-eq tr.sel td{background:#fff4e6}.pv-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:10px}
 .pv-v{display:grid;grid-template-columns:auto 1fr;gap:10px;border:1px solid var(--line);border-radius:14px;padding:10px;background:#fafbff}.pv-fotos{display:flex;gap:6px}.pv-fotos img{width:84px;height:84px;object-fit:cover;border-radius:10px;cursor:zoom-in;background:#e3e7f3}
 .pv-l{margin:4px 0}@media(max-width:700px){.pv-lista{grid-template-columns:1fr}}
+.pendbtn{cursor:pointer;border:0;font:inherit;text-decoration:underline}
+tr.realce td{background:#FFE7CC !important;transition:background 1s}
 </style>
 </head>
 <body>
@@ -2727,13 +2729,28 @@ function ligarHdrPed() {
   $('#bVolta').onclick = () => { clearInterval(P.timer); S.view = null; render(); };
   if ($('#bHome')) $('#bHome').onclick = irHome;
 }
+function modalPend() {
+  const nomeF = c => (P.filiais.find(f => f.codigo === c) || {}).nome || c;
+  const vol = p => nf(((+p.gas||0)+(+p.gas_ad||0)+(+p.eta||0)+(+p.s10||0)+(+p.s10_ad||0)+(+p.s500||0)+(+p.s500_ad||0))/1000, 1);
+  const d = document.createElement('div'); d.className = 'modal';
+  d.innerHTML = `<div class="mbox"><h3>⚠ Pedidos aguardando autorização</h3><p class="sub">Todos os pendentes, de qualquer dia e filial. Clique em <b>Abrir</b> para ir direto ao pedido.</p>
+    <table class="ptab"><thead><tr><th>Dia</th><th>Filial</th><th>Carteira</th><th>Cliente</th><th class="r">m³</th><th></th></tr></thead><tbody>
+    ${P.pend.map(p => `<tr><td><b>${dt(p.data)}</b>${p.data < iso(hojeSP()) ? ' <small class="neg">dia anterior</small>' : ''}</td><td>${esc(nomeF(p.filial))}</td><td>${esc(p.carteira||'')}</td>
+      <td>${esc(p.cliente_nome||'')}${p.motivo_autorizacao ? `<small class="mot-a">${esc(p.motivo_autorizacao)}</small>` : ''}</td><td class="r">${vol(p)}</td>
+      <td><button class="btn sm" data-ir="${p.id}">Abrir</button></td></tr>`).join('')}</tbody></table>
+    <div class="mact"><button class="btn sec" id="pdX">Fechar</button></div></div>`;
+  d.querySelector('#pdX').onclick = () => d.remove(); d.onclick = e => { if (e.target === d) d.remove(); };
+  d.querySelectorAll('[data-ir]').forEach(b => b.onclick = async () => { const p = P.pend.find(x => x.id == b.dataset.ir); d.remove();
+    P.modo = 'filial'; P.fil = p.filial; P.data = p.data; P.realce = p.id; if ($('#pData')) $('#pData').value = p.data; await carregarPed(); });
+  document.body.appendChild(d);
+}
 async function carregarPed() {
   const [pn, peds] = await Promise.all([
     rpc('painel_pedidos', {p_data:P.data, p_filial:P.fil}),
     api(`pedidos?data=eq.${P.data}&filial=eq.${P.fil}&select=*&order=criado_em.desc`)]);
   P.painel = pn; P.peds = peds;
   try { P.vend = await rpc('painel_vendas_consultor', {p_data:P.data}); } catch(e) { P.vend = null; }
-  if (ehOp()) { try { P.pend = await api('pedidos?status=eq.A&select=id,filial,data'); } catch(e) {} }
+  try { P.pend = await api(`pedidos?status=eq.A${ehOp() ? '' : `&criado_por=eq.${S.me.id}`}&select=id,filial,data,carteira,cliente_nome,motivo_autorizacao,status_pedido,gas,gas_ad,eta,s10,s10_ad,s500,s500_ad&order=data,id`); } catch(e) { P.pend = []; }
   await carregarAlerta();
   desenharPed();
 }
@@ -2896,7 +2913,7 @@ function desenharPed() {
   const avisos = `<div class="pclock">
     <span class="${R.resAberta ? 'on' : 'off'}">⏱ ${R.resAberta ? `Reservas abertas até 10:30 · faltam ${falta(630 - R.min)}` : (R.isHoje || R.passado ? 'Reservas encerradas · cotas abertas: pode avançar até o saldo livre da filial' : 'Reservas até 10:30')}</span>
     <span class="${R.bandAberta ? 'on' : 'off'}">🏁 ${R.bandAberta ? `Reserva das bandeiras até 14:00${R.isHoje ? ` · faltam ${falta(840 - R.min)}` : ''}` : 'Reserva das bandeiras liberada para as carteiras'}</span>
-    ${ehOp() && P.pend.length ? `<span class="warn">⚠ ${P.pend.length} pedido(s) aguardando sua autorização</span>` : ''}</div>${alertaGestao(P.fil)}`;
+    ${P.pend.length ? `<button type="button" class="warn pendbtn" id="bPend">⚠ ${P.pend.length} pedido(s) ${ehOp() ? 'aguardando sua autorização' : 'seu(s) aguardando autorização'} · ver onde estão</button>` : ''}</div>${alertaGestao(P.fil)}`;
 
   const resumo = `<table class="ptab"><thead><tr><th>Produto</th><th class="r">Cota do dia</th><th class="r">Reserva bandeiras</th><th class="r">Lançado</th><th class="r">Saldo da filial</th><th class="r">Virados de ontem</th><th class="r">Sai hoje</th></tr></thead><tbody>
     ${gs.map(g => { const f = lin('filial','',g) || {}, rb = lin('reserva','',g) || {}, vr = lin('virado','',g) || {}; return `<tr><td><b>${GR[g]}</b></td><td class="r">${nf(f.cota)}</td>
@@ -2951,6 +2968,8 @@ function desenharPed() {
   ligarSegModo();
   document.querySelectorAll('#chFil button').forEach(b => b.onclick = async () => { P.fil = b.dataset.f; P.cli = null; await carregarPed(); });
   $('#pData').onchange = async e => { if (!e.target.value) return; P.data = e.target.value; await carregarPed(); };
+  if ($('#bPend')) $('#bPend').onclick = modalPend;
+  if (P.realce) { const tr = document.querySelector(`tr[data-pid="${P.realce}"]`); if (tr) { tr.classList.add('realce'); tr.scrollIntoView({block:'center'}); } P.realce = null; }
   if ($('#bCota')) $('#bCota').onclick = abrirCota;
   if ($('#bPesos')) $('#bPesos').onclick = abrirPesos;
   if ($('#bCob')) $('#bCob').onclick = abrirCoberturas;
