@@ -578,6 +578,7 @@ async function iniciar() {
   const me = await api(`usuarios?id=eq.${S.user.id}&select=*,usuario_carteiras(carteira_codigo)`);
   if (!me.length) return telaLogin('Usuário sem cadastro no CRM. Fale com o supervisor.');
   S.me = me[0];
+  if (S.me.perfil === 'gerente') { try { S.me.est_fils = (await api(`usuario_filiais?usuario_id=eq.${S.me.id}&select=filial`)).map(x => x.filial); } catch(e) { S.me.est_fils = []; } }
   if (S.me.perfil === 'faturamento') return telaFaturamento();
   S.resumo = await api('v_carteira_resumo?select=*&order=carteira_codigo');
   const todas = ['supervisor','gerente_corp'].includes(S.me.perfil); S.podeMeta = todas; S.gestao = todas || S.me.perfil === 'gerente';
@@ -1866,7 +1867,7 @@ const EST_TIPO = {
   navio:['Navio','ent','🚢'], bombeio:['Bombeio','ent','🔁'], descarga:['Descarga (carreta ou transferência que chegou)','ent','🚚'], emp_rec:['Empréstimo recebido','ent','🤝'],
   emp_conc:['Empréstimo concedido / devolvido','sai','↗️'], transf_saida:['Transferência para outra filial','sai','🚛'],
   ajuste:['Corrigir pela medição','aju','📏'], abertura:['Abertura','abe','🟢']};
-const podeEst = () => S.me && (['supervisor','gerente_corp'].includes(S.me.perfil) || S.me.perfil === 'faturamento');
+const podeEst = () => S.me && (['supervisor','gerente_corp','faturamento'].includes(S.me.perfil) || (S.me.perfil === 'gerente' && (S.me.est_fils || []).length > 0));
 // Estoque: o banco guarda litros; a tela mostra e recebe m³ (até 1 casa decimal)
 const m3 = v => v == null ? '–' : (Math.abs(v) >= 100000 || Math.round(v) % 1000 === 0 ? nf(v / 1000) : nf(v / 1000, 1).replace(/,0$/, ''));
 const fmtL = v => v == null ? '–' : `${m3(v)} m³`;
@@ -1940,7 +1941,7 @@ async function telaEstoque(volta) {
   $('#bVolta').onclick = voltar; $('#bHome').onclick = voltar;
   try {
     let cods = EST_FILS;
-    if (S.me.perfil === 'faturamento') cods = (await api(`usuario_filiais?usuario_id=eq.${S.me.id}&select=filial`)).map(x => x.filial).filter(c => EST_FILS.includes(c));
+    if (['faturamento','gerente'].includes(S.me.perfil)) cods = (await api(`usuario_filiais?usuario_id=eq.${S.me.id}&select=filial`)).map(x => x.filial).filter(c => EST_FILS.includes(c));
     EST.fils = cods.length ? await api(`filiais?codigo=in.(${cods.join(',')})&order=ordem`) : [];
     EST.terms = await api('terminais?ativo=eq.true&order=filial,ordem');
   } catch(e) { EST.fils = []; }
