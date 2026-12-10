@@ -294,7 +294,7 @@ main.eq.ped{margin-top:16px}
 .tag.cr.livre{background:#dff5e7;color:#0f6a38;font-weight:700}.tag.cr.curto{background:#fff4d6;color:#8a5a00;font-weight:600}.tag.cr.ant{background:#f1f1f1;color:#7a7a7a}
 .credbox{border:1px solid #cfe9da;background:#f3fbf6;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:13px}.credbox.curto{border-color:#f2dca0;background:#fffaeb}.credbox.ant{border-color:#e3e3e3;background:#f8f8f8}
 .credbox .cb-n{display:flex;gap:16px;flex-wrap:wrap;margin:4px 0;font-size:14px}.credbox .cb-t{margin:2px 0 4px}.credbox small{font-size:11.5px}
-select#fcred.on{border-color:#1f9d55;background:#effaf3}
+select#fprod.on{border-color:#1d4ed8;background:#eef3ff}select#fcred.on{border-color:#1f9d55;background:#effaf3}
 .cfgSenha{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.cfgSenha input{flex:1;min-width:180px;padding:8px 10px;border:1px solid #d6dbe6;border-radius:8px}
 #cfgBusca{padding:6px 10px;border:1px solid #d6dbe6;border-radius:8px;min-width:200px}.cfgInat{display:flex;gap:4px;align-items:center;font-size:13px}
 .cfgTab{width:100%;border-collapse:collapse;font-size:14px}.cfgTab th{text-align:left;font-size:12px;color:#5b6478;padding:6px 8px;border-bottom:1px solid #e3e6ee}.cfgTab td{padding:8px;border-bottom:1px solid #eef0f5;vertical-align:middle}
@@ -552,6 +552,18 @@ const nf = (n, d=0) => n == null || isNaN(n) ? '–' : Number(n).toLocaleString(
 const CRED_CARGA = 5; /* m³: abaixo disso o crédito não cobre uma carga */
 const brlK = v => { v = +v || 0; const a = Math.abs(v); return (v < 0 ? '−' : '') + 'R$ ' + (a >= 1e6 ? nf(a / 1e6, 1) + ' mi' : a >= 1e3 ? nf(a / 1e3, 0) + ' mil' : nf(a, 0)); };
 function credCat(c) { if (!c) return ''; if (+c.disponivel <= 0) return 'ant'; return +c.m3_disponivel >= CRED_CARGA ? 'livre' : 'curto'; }
+/* compras por produto nos últimos 90 dias (filtro "Produto") */
+const PROD_F = [['GASOLINA','⛽ Gasolina'],['ALCOOL','🌱 Etanol'],['DIESEL S10','🚛 Diesel S10'],['DIESEL S500','🚜 Diesel S500']];
+const pvM3 = (id, p) => +(S.pv?.[id]?.[p]?.m3_90d) || 0;
+function exportarProd(l) {
+  const nomeP = (PROD_F.find(x => x[0] === S.fProd) || ['',''])[1].replace(/^\S+ /, '');
+  const linhas = [['Cliente','CNPJ','Município','Telefone','Contato',`${nomeP} m³/mês (90d)`,`Última compra ${nomeP}`,'Crédito livre R$','Carteira']]
+    .concat(l.map(x => { const d = S.pv?.[x.id]?.[S.fProd] || {}; const c = S.cred?.[x.id];
+      return [x.razao_social, x.cnpj, x.municipio || '', ((x.ddd || '') + ' ' + (x.telefone || '')).trim(), x.contato_nome || '', String(Math.round((+d.m3_90d || 0) / 3 * 10) / 10).replace('.', ','), d.ult ? dt(d.ult) : '', c && +c.disponivel > 0 ? Math.round(+c.disponivel) : '', S.cart]; }));
+  const csv = '\ufeff' + linhas.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8'}));
+  a.download = `clientes_${nomeP.replace(/\s+/g,'_')}_${S.cart.replace(/\s+/g,'')}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
 function credTag(c, longo) { const k = credCat(c); if (!k) return '';
   if (k === 'ant') return `<span class="tag cr ant" title="Sem limite disponível: pagamento antecipado">💵 antecipado</span>`;
   return `<span class="tag cr ${k}" title="Limite disponível ${brlK(c.disponivel)} de ${brlK(c.limite)}${c.grupo_credito ? ' (' + esc(c.grupo_credito) + ')' : ''} · Qlik ${new Date(c.lido_em).toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit', timeZone:'America/Sao_Paulo'})}">💳 ${k === 'livre' ? 'crédito livre' : 'crédito curto'} ${brlK(c.disponivel)} · ~${nf(c.m3_disponivel)} m³${longo ? '' : ''}</span>`; }
@@ -640,6 +652,8 @@ async function abrir() {
   if (S.cart) { try { (await api(`v_cliente_mensal?carteira_codigo=eq.${encodeURIComponent(S.cart)}&select=cliente_id,meses`)).forEach(d => S.mens[d.cliente_id] = d.meses); } catch(e) {} }
   S.cred = {};
   if (S.cart) { try { (await api(`cliente_credito?select=cliente_id,grupo_credito,limite,disponivel,m3_disponivel,lido_em,clientes!inner(carteira_codigo)&clientes.carteira_codigo=eq.${encodeURIComponent(S.cart)}`)).forEach(d => S.cred[d.cliente_id] = d); } catch(e) {} }
+  S.pv = {};
+  if (S.cart) { try { (await api(`v_cliente_produto?carteira_codigo=eq.${encodeURIComponent(S.cart)}&select=cliente_id,prods`)).forEach(d => S.pv[d.cliente_id] = d.prods); } catch(e) {} }
   S.prod = {};
   if (S.cart) { try { (await api(`v_cliente_produtos?carteira_codigo=eq.${encodeURIComponent(S.cart)}&select=cliente_id,produtos`)).forEach(d => S.prod[d.cliente_id] = d.produtos); } catch(e) {} }
   if (S.cart) { try { (await api(`v_cliente_distribuidoras?carteira_codigo=eq.${encodeURIComponent(S.cart)}&select=cliente_id,distribuidoras,principal`)).forEach(d => S.dist[d.cliente_id] = d); } catch(e) {} }
@@ -828,13 +842,14 @@ function ferramentas() {
       <select id="ordem" aria-label="Ordenar"><option value="alvo">Maior volume no alvo</option><option value="cresc" ${S.ordem==='cresc'?'selected':''}>Maior crescimento Larco</option><option value="queda" ${S.ordem==='queda'?'selected':''}>Maior queda Larco</option><option value="mun" ${S.ordem==='mun'?'selected':''}>Município</option><option value="nome" ${S.ordem==='nome'?'selected':''}>Nome</option></select>
       <select id="fdist" aria-label="Situação"><option value="">Clientes e prospects</option><option value="cli" ${S.fCaca==='cli'?'selected':''}>Só clientes Larco</option><option value="pro" ${S.fCaca==='pro'?'selected':''}>Só prospects</option></select></div>`; }
   const ordens = S.tab === 'prosp' ? [['vmm','Maior volume no mercado'],['nome','Nome'],['mun','Município']] :
-    [['prio','Prioridade'],['vol','Maior volume'],['cred','Mais crédito livre'],['dias','Mais dias sem comprar'],['nome','Nome'],['mun','Município']];
+    [['prio','Prioridade'],['vol','Maior volume'],['cred','Mais crédito livre'],['dias','Mais dias sem comprar'],['nome','Nome'],['mun','Município']].concat(S.fProd ? [['prod','Mais compra ' + (PROD_F.find(x => x[0] === S.fProd) || ['',''])[1].replace(/^\S+ /, '')]] : []);
   if (!ordens.find(o => o[0] === S.ordem)) S.ordem = ordens[0][0];
   return `<div class="tools"><input id="busca" placeholder="Buscar nome, CNPJ ou município" value="${esc(S.filtro)}" aria-label="Buscar">
     <select id="ordem" aria-label="Ordenar">${ordens.map(([k,l]) => `<option value="${k}" ${S.ordem===k?'selected':''}>${l}</option>`).join('')}</select>
     <select id="fcid" aria-label="Filtrar por cidade"><option value="">Todas as cidades</option>${listaCid().map(([c,n]) => `<option value="${esc(c)}" ${S.fCid===c?'selected':''}>${esc(c)} (${n})</option>`).join('')}</select>
     <select id="fdist" aria-label="Filtrar por distribuidora"><option value="">Todas as distribuidoras</option>${listaDist().map(d => `<option ${S.fDist===d?'selected':''}>${esc(d)}</option>`).join('')}</select>
-    ${Object.keys(S.cred || {}).length ? `<select id="fcred" aria-label="Filtrar por crédito" class="${S.fCred ? 'on' : ''}"><option value="">Crédito: todos</option><option value="livre" ${S.fCred==='livre'?'selected':''}>💳 Com crédito livre (${base().filter(x => credCat(S.cred[x.id]) === 'livre').length})</option><option value="tem" ${S.fCred==='tem'?'selected':''}>💳 Com algum crédito</option><option value="ant" ${S.fCred==='ant'?'selected':''}>💵 Antecipado</option></select>` : ''}</div>${S.tab === 'hoje' ? chipsHoje() : ''}`;
+    ${Object.keys(S.cred || {}).length ? `<select id="fcred" aria-label="Filtrar por crédito" class="${S.fCred ? 'on' : ''}"><option value="">Crédito: todos</option><option value="livre" ${S.fCred==='livre'?'selected':''}>💳 Com crédito livre (${base().filter(x => credCat(S.cred[x.id]) === 'livre').length})</option><option value="tem" ${S.fCred==='tem'?'selected':''}>💳 Com algum crédito</option><option value="ant" ${S.fCred==='ant'?'selected':''}>💵 Antecipado</option></select>` : ''}
+    ${S.tab !== 'prosp' && Object.keys(S.pv || {}).length ? `<select id="fprod" aria-label="Filtrar por produto" class="${S.fProd ? 'on' : ''}"><option value="">Produto: todos</option>${PROD_F.map(([k,l]) => `<option value="${k}" ${S.fProd===k?'selected':''}>${l} (${base().filter(x => pvM3(x.id, k) > 0).length})</option>`).join('')}</select>${S.fProd ? '<button type="button" class="btn sm sec" id="bExpProd" title="Baixar a lista para planilha (Excel)">⬇️ Baixar lista</button>' : ''}` : ''}</div>${S.tab === 'hoje' ? chipsHoje() : ''}`;
 }
 /* cidades da aba atual, com quantos clientes em cada (as maiores primeiro) */
 const cidNorm = m => (m || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -850,6 +865,8 @@ function ligarFerramentas() {
   $('#fdist').onchange = e => { S.fDist = e.target.value; desenharLista(); };
   if ($('#fcid')) $('#fcid').onchange = e => { S.fCid = e.target.value; desenharLista(); };
   if ($('#fcred')) $('#fcred').onchange = e => { S.fCred = e.target.value; e.target.classList.toggle('on', !!S.fCred); desenharLista(); };
+  if ($('#fprod')) $('#fprod').onchange = e => { S.fProd = e.target.value; S.ordem = S.fProd ? 'prod' : 'prio'; render(); };
+  if ($('#bExpProd')) $('#bExpProd').onclick = () => exportarProd(S.listaAtual || []);
   document.querySelectorAll('.hchips .chip').forEach(b => b.onclick = () => { S.fHoje = b.dataset.h; document.querySelectorAll('.hchips .chip').forEach(z => z.classList.toggle('on', z === b)); desenharLista(); });
 }
 function listaDist() { const c = {}; Object.values(S.dist).forEach(d => (d.distribuidoras||[]).forEach(x => { if (x.d !== 'LARCO') c[x.d] = (c[x.d]||0) + 1; })); return Object.keys(c).sort((a,b) => c[b]-c[a]); }
@@ -860,7 +877,8 @@ function desenharLista() {
   const f = S.filtro.trim().toLowerCase();
   const caca = S.tab === 'caca';
   let l = base().filter(x => S.tab !== 'hoje' || !S.fHoje || catHoje(x) === S.fHoje).filter(x => caca || S.tab === 'ataque' || !S.fCid || cidNorm(x.municipio) === cidNorm(S.fCid)).filter(x => caca ? (!S.fCaca || (S.fCaca==='cli') === !!(x.situacao==='cliente'&&x.ultima_compra)) : (!S.fDist || compraDe(x.id).some(d => d.d === S.fDist))).filter(x => !f || (x.razao_social||'').toLowerCase().includes(f) || (x.cnpj||'').includes(f.replace(/\D/g,'')||'#') || (x.municipio||'').toLowerCase().includes(f))
-    .filter(x => caca || !S.fCred || (S.fCred === 'tem' ? ['livre','curto'].includes(credCat(S.cred?.[x.id])) : credCat(S.cred?.[x.id]) === S.fCred));
+    .filter(x => caca || !S.fCred || (S.fCred === 'tem' ? ['livre','curto'].includes(credCat(S.cred?.[x.id])) : credCat(S.cred?.[x.id]) === S.fCred))
+    .filter(x => caca || S.tab === 'prosp' || !S.fProd || pvM3(x.id, S.fProd) > 0);
   const sem = {vermelho:0, amarelo:1, verde:2, sem_compra:3};
   const cmp = {
     prio: (a,b) => (S.tab === 'hoje' ? (catHoje(a) === 'pros') - (catHoje(b) === 'pros') : 0) || (b.contato_pendente - a.contato_pendente) || (habHoje(b) - habHoje(a)) || (sem[a.semaforo]-sem[b.semaforo]) || ((b.volume_12m||0)-(a.volume_12m||0)),
@@ -869,9 +887,10 @@ function desenharLista() {
     vmm: (a,b) => (b.vmm_mercado||-1)-(a.vmm_mercado||-1) || (a.razao_social||'').localeCompare(b.razao_social||''),
     alvo: (a,b) => volAlvo(b.id) - volAlvo(a.id),
     cresc: (a,b) => (evol(b.id)?.pct ?? -1e9) - (evol(a.id)?.pct ?? -1e9),
-    queda: (a,b) => (evol(a.id)?.pct ?? 1e9) - (evol(b.id)?.pct ?? 1e9) };
+    queda: (a,b) => (evol(a.id)?.pct ?? 1e9) - (evol(b.id)?.pct ?? 1e9),
+    prod: (a,b) => pvM3(b.id, S.fProd) - pvM3(a.id, S.fProd) };
   if (caca && !['alvo','mun','nome','cresc','queda'].includes(S.ordem)) S.ordem = 'alvo';
-  l.sort(cmp[S.ordem] || cmp.prio);
+  l.sort(cmp[S.ordem] || cmp.prio); S.listaAtual = l;
   const msgVazio = {hoje:'Nenhum contato pendente hoje. 👏', recup:'Nenhum cliente em recuperação.', prosp:'Sem prospects nesta carteira.', caca:'Nenhum posto compra desse concorrente.'}[S.tab] || 'Nada encontrado.';
   const linha = x => {
     const pros = !x.ultima_compra;
@@ -882,7 +901,7 @@ function desenharLista() {
     const tags = (x.contato_pendente?'<span class="tag p">pendente</span>':'') + (hh?`<span class="tag d" title="Costuma comprar às ${esc(th)}">compra às ${esc(DOW[diaHoje()][1])}</span>`:'') + (x.no_dia_de_comprar?'<span class="tag d">dia de comprar</span>':'') + (caca ? (x.situacao==='cliente'&&x.ultima_compra?'<span class="tag d">cliente Larco</span>':'<span class="tag">prospect</span>') : cd.length?`<span class="tag c ${cd.some(d=>d.d==='PETROBAHIA')?'pb':''}">${esc(cd[0].d)}${cd.length>1?' +'+(cd.length-1):''}</span>`:'');
     const ctag = caca ? '' : credTag(S.cred?.[x.id]);
     const ev = caca ? evol(x.id) : null;
-    const num = caca ? `<b class="alvo-v">${nf(volAlvo(x.id))} m³</b>na ${esc(S.alvo)}${ev?`<br><span class="evl">${spark(ev)} ${evTag(ev)}</span>`:volLarcoEsp(x.id)?`<br><span class="sub">Larco ${nf(volLarcoEsp(x.id))} m³</span>`:''}` : pros ? (x.vmm_mercado ? `<b>${nf(x.vmm_mercado)} m³</b>mercado/mês` : '<span class="sub">sem volume</span>') : `<b>${nf((x.volume_12m||0)/12,(x.volume_12m||0)/12<10?1:0)} m³</b>média/mês`;
+    const num = caca ? `<b class="alvo-v">${nf(volAlvo(x.id))} m³</b>na ${esc(S.alvo)}${ev?`<br><span class="evl">${spark(ev)} ${evTag(ev)}</span>`:volLarcoEsp(x.id)?`<br><span class="sub">Larco ${nf(volLarcoEsp(x.id))} m³</span>`:''}` : pros ? (x.vmm_mercado ? `<b>${nf(x.vmm_mercado)} m³</b>mercado/mês` : '<span class="sub">sem volume</span>') : S.fProd && S.tab !== 'prosp' ? `<b>${nf(pvM3(x.id, S.fProd)/3, pvM3(x.id, S.fProd)/3<10?1:0)} m³</b>${esc((PROD_F.find(z => z[0] === S.fProd) || ['',''])[1].replace(/^\S+ /, ''))}/mês<br><span class="sub">últ. ${dt(S.pv?.[x.id]?.[S.fProd]?.ult)}</span>` : `<b>${nf((x.volume_12m||0)/12,(x.volume_12m||0)/12<10?1:0)} m³</b>média/mês`;
     return `<div class="row ${S.sel===x.id?'sel':''}" tabindex="0" data-id="${x.id}"><span class="dot ${x.semaforo}"></span><div><div class="nm">${esc(x.razao_social)}</div><div class="sub">${retentar(x)?'<span class="tag p">tentar de novo</span>':''}${S.tab === 'hoje' ? ({ret: retentar(x) ? '' : '<span class="tag r">retorno</span>', parado:'<span class="tag v">parado</span>', pros:'<span class="tag o">prospect</span>'})[catHoje(x)] || '' : ''}${tags}${ctag}${sub}</div></div><div class="num">${num}</div>${S.tab==='hoje'?`<button type="button" class="wa-mini" data-wa="${x.id}" title="WhatsApp">💬</button>`:''}</div>`; };
   const SEMO = ['vermelho','amarelo','verde','sem_compra'];
   const cardGrupo = (g, itens, feito) => { const mem = membrosGrupo(g); const m3 = mem.reduce((a,x) => a + (x.volume_12m||0)/12, 0);
