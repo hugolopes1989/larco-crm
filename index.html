@@ -1281,8 +1281,8 @@ async function carregarDias() {
   } catch(e) { $('#atvDia').textContent = 'Não foi possível carregar.'; }
 }
 /* ===== Configurações: minha conta + usuários (supervisão) ===== */
-const PERFIS = {consultor:'Consultor', externo:'Externo', supervisor:'Supervisor', gerente:'Gerente', gerente_corp:'Gerente corporativo', faturamento:'Faturamento', logistica:'Logística'};
-const PERFIL_DICA = {consultor:'vê só as carteiras marcadas', externo:'rua, carteiras marcadas', gerente:'filiais marcadas', faturamento:'estoque e pedidos das filiais marcadas', gerente_corp:'vê tudo, só leitura', supervisor:'vê e ajusta tudo', logistica:'fila de descarga e estoque das filiais marcadas'};
+const PERFIS = {consultor:'Consultor', externo:'Externo', supervisor:'Supervisor', gerente:'Gerente', gerente_corp:'Gerente corporativo', faturamento:'Faturamento', logistica:'Suprimentos'};
+const PERFIL_DICA = {consultor:'vê só as carteiras marcadas', externo:'rua, carteiras marcadas', gerente:'filiais marcadas', faturamento:'estoque e pedidos das filiais marcadas', gerente_corp:'vê tudo, só leitura', supervisor:'vê e ajusta tudo', logistica:'só Estoque e Fila de descarga das filiais marcadas'};
 const CFG = {busca:'', fPerfil:'', inativos:false};
 const usaCart = p => ['consultor','externo'].includes(p), usaFil = p => ['gerente','faturamento','logistica'].includes(p);
 async function telaConfig() {
@@ -2530,7 +2530,7 @@ async function telaEstoque(volta) {
   $('#bVolta').onclick = voltar; $('#bHome').onclick = voltar;
   try {
     let cods = EST_FILS;
-    if (['faturamento','gerente'].includes(S.me.perfil)) cods = (await api(`usuario_filiais?usuario_id=eq.${S.me.id}&select=filial`)).map(x => x.filial).filter(c => EST_FILS.includes(c));
+    if (['faturamento','gerente','logistica'].includes(S.me.perfil)) cods = (await api(`usuario_filiais?usuario_id=eq.${S.me.id}&select=filial`)).map(x => x.filial).filter(c => EST_FILS.includes(c));
     EST.fils = cods.length ? await api(`filiais?codigo=in.(${cods.join(',')})&order=ordem`) : [];
     EST.terms = await api('terminais?ativo=eq.true&order=filial,ordem');
   } catch(e) { EST.fils = []; }
