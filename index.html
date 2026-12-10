@@ -1368,7 +1368,7 @@ function areaIr(t) {
     if (!S.cart) S.cart = S.carteiras[0]; S.tab = 'hoje'; return abrir();
   }
   if (t === 'ext') { if (S.me.perfil === 'externo') return setDiaInterno(false); return telaVisitas(); }
-  if (t === 'ped') { P.modo = 'geral'; P.data = iso(hojeSP()); return telaPedidos(); }
+  if (t === 'ped') { if (!veGeral()) P.modo = 'filial'; return telaPedidos(); }
   if (t === 'ger' || t === 'ger:central') { S.view = null; S.cart = null; S.tab = 'equipe'; return telaCentral(); }
   if (t === 'ger:metas') return telaMetas();
   if (t === 'ger:pulv') return telaPulv();
