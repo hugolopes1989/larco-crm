@@ -4559,12 +4559,16 @@ async function fechamentoCrm() {
   try { R = await rpc('fechamento_preparar', {p_dia: P.dia, p_vendas: P.vendas, p_credito: P.credito, p_sicof: P.sicof}); }
   catch(e) { caixa(`<h3>⚠ Fechamento não rodou</h3><p>${esc(errTxt(e))}</p><p class="sub">Nada foi alterado.</p><div class="mact"><button class="btn" id="fcOk">Fechar</button></div>`); d.querySelector('#fcOk').onclick = () => d.remove(); return; }
   const res = R.resumo || {}, lst = R.lista || [];
+  let NJ = null; try { NJ = await rpc('noel_previa', {p_dia: R.dia}); } catch(e) {}
+  const ng = (NJ && NJ.ganhadores) || [], unN = NJ && NJ.presentes > 1 ? `${NJ.presentes} caixinhas` : '1 caixinha';
+  const noelHtml = !NJ ? '' : !NJ.auto ? `<p class="est-st">🎁 ${esc(NJ.titulo)}</p><p class="sub">Esse desafio não dá para medir pelas notas: marque as caixinhas na árvore.</p>`
+    : `<p class="est-st">🎁 ${esc(NJ.titulo)} · ${esc(NJ.desafio)}</p>${ng.length ? `<p class="sub">Cumpriram (ganham ${unN} cada):</p><ul>${ng.map(x => `<li><b>${esc(x.consultor)}</b> <span class="mut">${nf(x.valor, 1)}${x.alvo != null ? ' de ' + nf(x.alvo, 1) : ''}${x.ja ? ' · já marcado' : ''}</span></li>`).join('')}</ul>` : '<p class="sub">Ninguém cumpriu o desafio pelas notas emitidas.</p>'}`;
   const grupos = ['parcial','virar','semfat','semcad','grupo','aberto','pendente'];
   caixa(`<h3>🌙 Prévia do fechamento de ${dt(R.dia)}</h3>
     <p class="sub">Vendas importadas: <b>${nf(R.vendas?.linhas || 0)}</b> notas novas · faturado da equipe no dia: <b>${nf(R.fat_dia || 0, 1)} m³</b>${R.credito ? ` · crédito de ${nf(R.credito.clientes)} clientes atualizado` : ''}. Nada nos pedidos foi mexido ainda.</p>
     <table class="ptab"><tbody>${Object.entries(FECH_AC).filter(([k]) => res[k]).map(([k, [ic, t]]) => `<tr><td>${ic}</td><td>${t}</td><td class="r"><b>${res[k].n}</b></td><td class="r">${nf(res[k].m3, 1)} m³</td></tr>`).join('')}</tbody></table>
-    <div class="fech-lst">${grupos.filter(g => lst.some(x => x.acao === g)).map(g => `<p class="est-st">${FECH_AC[g][0]} ${FECH_AC[g][1]}</p><ul>${lst.filter(x => x.acao === g).map(x => `<li><b>${esc(x.cart || '')}</b> · ${esc(x.cli || '')} <span class="mut">${nf(x.m3, 1)} m³${x.fat ? ' · faturou ' + nf(x.fat, 1) : ''}</span></li>`).join('')}</ul>`).join('')}</div>
-    <p class="sub">Confirmando: cancela, ajusta e vira o que está acima, e sincroniza o SICOF para deixar o dia de hoje pronto. Antes de mexer, o CRM guarda uma cópia dos pedidos.</p>
+    <div class="fech-lst">${grupos.filter(g => lst.some(x => x.acao === g)).map(g => `<p class="est-st">${FECH_AC[g][0]} ${FECH_AC[g][1]}</p><ul>${lst.filter(x => x.acao === g).map(x => `<li><b>${esc(x.cart || '')}</b> · ${esc(x.cli || '')} <span class="mut">${nf(x.m3, 1)} m³${x.fat ? ' · faturou ' + nf(x.fat, 1) : ''}</span></li>`).join('')}</ul>`).join('')}${noelHtml}</div>
+    <p class="sub">Confirmando: cancela, ajusta e vira o que está acima, entrega as caixinhas do desafio e sincroniza o SICOF para deixar o dia de hoje pronto. Antes de mexer, o CRM guarda uma cópia dos pedidos.</p>
     <div class="mact"><button class="btn sec" id="fcN">Agora não</button><button class="btn" id="fcS">✅ Confirmar fechamento</button></div>`);
   d.querySelector('#fcN').onclick = () => { d.remove(); toast('Vendas e crédito foram atualizados; os pedidos ficaram como estavam.'); };
   d.querySelector('#fcS').onclick = async () => {
@@ -4572,6 +4576,7 @@ async function fechamentoCrm() {
     try { const A = await rpc('fechamento_aplicar', {p_dia: R.dia, p_lote_sicof: R.lote_sicof}); const sy = (A.sync && A.sync.sync) || [];
       caixa(`<h3>✅ Fechamento de ${dt(R.dia)} concluído</h3>
         <p>❌ <b>${A.cancelados}</b> cancelados · ✂️ <b>${A.ajustados}</b> ajustados · ↪️ <b>${A.virados}</b> virados para ${dt(A.virados_para)}</p>
+        ${A.noel ? `<p>🎁 <b>${A.noel}</b> consultor(es) ganharam caixinha no desafio.</p>` : ''}
         <p>🔄 SICOF de hoje sincronizado: <b>${sy.length}</b> mudança(s) nos pedidos.</p>
         ${(A.sync && A.sync.cota) ? '' : '<p class="sub">⚠ A cota de hoje ainda não foi lançada.</p>'}
         <div class="mact"><button class="btn" id="fcOk">Fechar</button></div>`);
