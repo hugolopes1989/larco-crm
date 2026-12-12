@@ -3110,7 +3110,7 @@ function mfCalc(D, P) {
 function mfRender() {
   const R = MF.R = mfCalc(MTA.D, MF.P); const F = R.fils.find(x => x.f === MF.fil) || R.fils[0]; MF.fil = F.f;
   const mesNome = new Date(MTA.mes + 'T12:00:00').toLocaleDateString('pt-BR', {month:'long', year:'numeric'});
-  const ok = x => Math.abs(x.falta) < 0.5; const fechadas = R.fils.filter(ok).length;
+  const ok = x => x.metaT > 0 && Math.abs(x.falta) < 0.5; const fechadas = R.fils.filter(ok).length; // filial sem meta preenchida não conta como fechada
   const cotaDia = v => v / MF.dias;
   const nCols = MT_COL.filter(p => F.metaP[p] > 0);
   $('#mtBody').innerHTML = `<main class="eq ped mf">
