@@ -24,7 +24,8 @@
   const mais = n => { const d = new Date(hoje); d.setDate(d.getDate() + n); return d; };
   const br = d => String(d.getDate()).padStart(2,'0') + '/' + String(d.getMonth()+1).padStart(2,'0') + '/' + d.getFullYear();
   const isoD = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
-  let dia = mais(-1); if (dia.getDay() === 0) dia = mais(-2);           // último dia de venda (domingo → sábado)
+  let dia = mais(-1); if (dia.getDay() === 0) dia = mais(-2);           // de manhã: último dia de venda (domingo → sábado)
+  if (hoje.getHours() >= 18 && hoje.getDay() !== 0) dia = mais(0);      // a partir das 18h: fecha o próprio dia
   if (!confirm('Fechamento Larco\n\nVou puxar do Qlik as vendas de ' + br(dia) + ', o crédito dos clientes e os pedidos do SICOF, e levar para o CRM.\nNo CRM você vê a prévia antes de confirmar.\n\nContinuar?')) return;
   document.title = '⏳ Fechamento: puxando do Qlik…';
   try {
@@ -40,7 +41,7 @@
     const map = await cube(P, ['@CLIENTECGC','ClienteNomeNovo'], ['1']);
     const Lm = {}; lim.forEach(r => Lm[r[0]] = {limite:isFinite(r[1]) ? r[1] : 0, disponivel:isFinite(r[2]) ? r[2] : 0});
     const credito = map.filter(r => Lm[r[1]] && r[0]).map(r => ({cnpj:String(r[0]).replace(/\D/g,''), grupo:r[1], limite:Lm[r[1]].limite, disponivel:Lm[r[1]].disponivel})).filter(x => x.cnpj.length >= 11);
-    const F = '16,66,24,17,38,29,32,67', DS = [dia, hoje, mais(1)].map(d => "'" + br(d) + "'").join(',');
+    const F = '16,66,24,17,38,29,32,67', DS = [dia, hoje, mais(1), mais(2)].map(d => "'" + br(d) + "'").join(',');
     const PR = await cube(P, ['PEDIDO_DATAENTREGA','PEDIDO_CODFILIAL','PEDIDO_CLIENTECGC','PEDIDO_CODMATERIAL','PEDIDO_NUMERO','PEDIDO_SITUACAO'],
       ['Sum({<PEDIDO_CODFILIAL={' + F + '},PEDIDO_DATAENTREGA={' + DS + '}>}PEDIDO_VOLUME)', 'Sum({<PEDIDO_CODFILIAL={' + F + '},PEDIDO_DATAENTREGA={' + DS + '}>}PEDIDO_VOLUMEFATURADO)'], true);
     P.ws.close();
