@@ -3667,7 +3667,7 @@ function painelVendas() {
   return `<section class="blk mv"><div class="bh"><div><h3>${equipe ? 'Vendas da equipe' : 'Minhas vendas'} · ${esc(quem)}</h3>
       <p class="sub">Vendido hoje = pedidos confirmados + virados (saem faturados hoje). Reservas contadas separadas. Mês = faturado no Qlik${fatAte ? ` até ${fatAte}` : ''} + vendido hoje.</p></div>${posTxt}</div>
     <div class="mv-k">
-      <div><span>Vendido hoje</span><b>${nf(conf,1)} m³</b>${metaDia ? `${bar(pctDia)}<em>${nf(pctDia,0)}% da meta do dia (${nf(metaDia)} m³)${vir ? ` · inclui ${nf(vir,1)} m³ virados` : ''}</em>` : `<em>sem meta cadastrada${vir ? ` · inclui ${nf(vir,1)} m³ virados` : ''}</em>`}</div>
+      <div><span>Vendido hoje</span><b>${nf(conf,1)} m³</b>${metaDia ? `${bar(pctDia)}<em>${nf(pctDia,0)}% da meta do dia das carteiras (${nf(metaDia)} m³)${vir ? ` · inclui ${nf(vir,1)} m³ virados` : ''}</em>` : `<em>sem meta cadastrada${vir ? ` · inclui ${nf(vir,1)} m³ virados` : ''}</em>`}</div>
       <div><span>Reservas hoje</span><b>${nf(res,1)} m³</b><em>${res10}</em></div>
       <div><span>Realizado no mês</span><b>${nf(real)} m³</b>${meta ? `${bar(pctMes)}<em>${nf(pctMes,0)}% da meta de ${nf(meta)} m³</em>` : '<em>sem meta cadastrada</em>'}</div>
       <div><span>Projeção de fechamento</span><b>${nf(proj)} m³</b><em>${meta ? (proj >= meta ? '✅ no ritmo da meta' : `faltam ${nf(meta - proj)} m³ no ritmo até ontem`) : 'no ritmo até ontem'}</em></div>
@@ -4277,9 +4277,9 @@ function desenharCentral() {
   const av = [];
   if (+D.aprovar?.n) av.push(['ped', `<b>${D.aprovar.n} pedido${D.aprovar.n > 1 ? 's' : ''}</b> aguardando aprovação <span>${nf(D.aprovar.m3, 1)} m³</span>`]);
   (D.neg || []).forEach(x => av.push(['ped', `<b>${esc(x.nome)} ${esc(nomeG(x.grupo))}</b> estourou a cota <span>${nf(x.m3, 1)} m³</span>`]));
-  if (D.sem_cota?.hoje?.length) av.push(['ped', `<b>Cota de hoje</b> não lançada <span>${D.sem_cota.hoje.map(esc).join(', ')}</span>`]);
+  if (D.sem_cota?.hoje?.length) av.push(['ped', `<b>Cota de hoje</b> não lançada <span>${D.sem_cota.hoje.map(n => esc(nomeFil(n))).join(', ')}</span>`]);
   (D.bloq || []).filter(x => +x.m3 > 0).forEach(x => av.push(['ped', `<b>${nf(x.m3)} m³ bloqueados</b> ${x.data === D.data ? 'hoje' : 'para ' + dt(x.data).slice(0, 5)} <span>${x.n} pedido${x.n > 1 ? 's' : ''} no SICOF</span>`]));
-  if (h >= 15 && D.sem_cota?.prox?.length) av.push(['ped', `<b>Cota de ${dt(D.prox).slice(0, 5)}</b> ainda não lançada <span>${D.sem_cota.prox.length === 6 ? 'todas as filiais' : D.sem_cota.prox.map(esc).join(', ')}</span>`]);
+  if (h >= 15 && D.sem_cota?.prox?.length) av.push(['ped', `<b>Cota de ${dt(D.prox).slice(0, 5)}</b> ainda não lançada <span>${D.sem_cota.prox.length === 6 ? 'todas as filiais' : D.sem_cota.prox.map(n => esc(nomeFil(n))).join(', ')}</span>`]);
   if (+D.estoque?.neg) av.push(['est', `<b>Estoque negativo</b> em ${(D.estoque.filiais_neg || []).map(esc).join(', ')} <span>${D.estoque.neg} produto${D.estoque.neg > 1 ? 's' : ''}</span>`]);
   const M = D.mes || {}, R = M.regioes || [];
   const totMeta = R.reduce((s, r) => s + (+r.meta || 0), 0), totVend = R.reduce((s, r) => s + (+r.vendido || 0), 0);
@@ -4302,9 +4302,9 @@ function desenharCentral() {
     <section class="blk"><div class="bh"><div><h3>Vendas de hoje</h3><p class="sub">Lançado = pedidos confirmados + reservas válidas + virados. Faturado = notas do SICOF${sic ? ` das ${sic}` : ''}. Clique numa filial para abrir os pedidos.</p></div>
       <div class="bh-r"><button class="btn sm sec" id="cPedG">Abrir Pedidos do dia</button></div></div>
       ${MH ? MH.strip + MH.grid : '<div class="empty">Não foi possível carregar o painel de vendas.</div>'}</section>
-    <section class="blk"><div class="bh"><div><h3>${new Date(D.data + 'T12:00:00').toLocaleDateString('pt-BR', {month:'long'}).replace(/^./, c => c.toUpperCase())} por região</h3>
+    <section class="blk"><div class="bh"><div><h3>${new Date(D.data + 'T12:00:00').toLocaleDateString('pt-BR', {month:'long'}).replace(/^./, c => c.toUpperCase())} por região · metas das carteiras</h3>
       <p class="sub">${M.fat_ate ? `Faturado até ${dt(M.fat_ate)} · rumo = ritmo dos dias úteis faturados levado até o fim do mês` : 'Ainda sem faturamento importado neste mês.'}</p></div></div>
-      <div class="scroll"><table class="ptab creg"><thead><tr><th>Região</th><th class="r">Vendido (m³)</th><th class="r">Meta (m³)</th><th class="r">% da meta</th><th class="r">Rumo (m³)</th><th class="r">Rumo %</th></tr></thead><tbody>
+      <div class="scroll"><table class="ptab creg"><thead><tr><th>Região</th><th class="r">Vendido (m³)</th><th class="r">Meta das carteiras (m³)</th><th class="r">% da meta</th><th class="r">Rumo (m³)</th><th class="r">Rumo %</th></tr></thead><tbody>
       ${R.map(r => { const ru = rumo(+r.vendido); return `<tr><td><b>${esc(r.regiao)}</b></td><td class="r">${nf(r.vendido)}</td><td class="r">${nf(r.meta)}</td><td class="r">${+r.meta ? nf(100 * r.vendido / r.meta, 0) + '%' : '–'}</td><td class="r">${ru == null ? '–' : nf(ru)}</td><td class="r ${ru != null && +r.meta ? (ru >= r.meta ? 'cok' : ru >= 0.95 * r.meta ? 'cwarn' : 'cbad') : ''}">${ru != null && +r.meta ? nf(100 * ru / r.meta, 0) + '%' : '–'}</td></tr>`; }).join('')}
       <tr class="ctot"><td>Total</td><td class="r">${nf(totVend)}</td><td class="r">${nf(totMeta)}</td><td class="r">${totMeta ? nf(100 * totVend / totMeta, 0) + '%' : '–'}</td><td class="r">${rumo(totVend) == null ? '–' : nf(rumo(totVend))}</td><td class="r">${rumo(totVend) != null && totMeta ? nf(100 * rumo(totVend) / totMeta, 0) + '%' : '–'}</td></tr>
       </tbody></table></div></section>${perfHtml(C.P)}`;
@@ -4316,6 +4316,8 @@ function desenharCentral() {
 /* ---------- VISÃO GERAL (monitoramento das filiais) ---------- */
 const COLS = [['GAS','GAS C'],['ETA','EHC'],['S10','S10'],['S500','S500'],['USINA','USINA']];
 const NOME_PAINEL = {'16':'Ipojuca', '17':'São Luís'};
+// Nome de filial nos avisos: mesmo padrão das tabelas (Suape = Ipojuca, Itaqui = São Luís).
+const nomeFil = n => ({Suape:'Ipojuca', Itaqui:'São Luís'})[n] || n;
 const veGeral = () => verTodas() || S.me.perfil === 'gerente';
 function segModo() {
   return veGeral() ? `<div class="seg" id="segModo"><button data-m="geral" class="${P.modo==='geral'?'on':''}">Visão geral</button><button data-m="filial" class="${P.modo!=='geral'?'on':''}">Por filial</button></div>` : '';
@@ -4348,10 +4350,10 @@ function perfHtml(D) {
   const pt = pc(tot), ate = D.ate ? dt(D.ate).slice(0, 5) : null;
   return `<section class="blk perf"><div class="bh"><div><h3>Performance do mês por filial · ${new Date(D.data + 'T12:00:00').toLocaleDateString('pt-BR', {month:'long'}).replace(/^./, c => c.toUpperCase())}</h3>
     <p class="sub">${ate ? `Faturado até ${ate}` : 'Ainda sem faturamento no mês'} · ${nf(D.dias_ate, D.dias_ate % 1 ? 1 : 0)} de ${nf(D.dias_mes)} dias úteis · m³ · clique na filial para ver por produto</p></div></div>
-    <div class="pf-kp"><div><span>Meta planejada</span><b>${m3(tot.meta)}</b><em>m³ no mês</em></div><div><span>Faturamento ideal até ontem</span><b>${m3(tot.ideal)}</b><em>meta × dias úteis passados</em></div>
+    <div class="pf-kp"><div><span>Meta oficial das filiais</span><b>${m3(tot.meta)}</b><em>m³ no mês · carteiras + outros locais</em></div><div><span>Faturamento ideal até ontem</span><b>${m3(tot.ideal)}</b><em>meta × dias úteis passados</em></div>
       <div><span>Faturamento realizado</span><b>${m3(tot.real)}</b><em>${tot.meta ? nf(100 * tot.real / tot.meta, 1) : 0}% da meta</em></div>
       <div><span>Avanço / atraso</span><b class="${pt == null ? '' : pt >= 1 ? 'pf-pos' : 'pf-neg'}">${pt == null ? '—' : `${pt >= 1 ? '+' : '−'}${nf(Math.abs(pt - 1) * 100, 0)}%`}</b><em>${pt == null ? '' : `${tot.real >= tot.ideal ? '+' : '−'}${m3(Math.abs(tot.real - tot.ideal))} m³ do ideal`}</em></div></div>
-    <div class="scroll"><table class="ptab pf-tab"><thead><tr><th>Filial</th><th class="r">Meta planejada</th><th class="r">Faturamento ideal</th><th class="r">Faturamento realizado</th><th class="r">Realizado ÷ ideal</th><th class="r">Avanço / atraso</th></tr></thead><tbody>
+    <div class="scroll"><table class="ptab pf-tab"><thead><tr><th>Filial</th><th class="r">Meta oficial</th><th class="r">Faturamento ideal</th><th class="r">Faturamento realizado</th><th class="r">Realizado ÷ ideal</th><th class="r">Avanço / atraso</th></tr></thead><tbody>
     ${fs.map(f => { const p = pc(f), o = ab.has(f.filial);
       return linha(f, `<span class="pf-car">${o ? '▾' : '▸'}</span><b>${esc(f.nome)}</b>${p == null ? '' : p >= 1 ? '<span class="pf-tag o">à frente</span>' : '<span class="pf-tag a">atrasada</span>'}`, 'pf-row' + (o ? ' pf-on' : ''), `data-f="${f.filial}" tabindex="0"`)
         + ['GAS','ETA','S10','S500'].map(g => f.gs.find(x => x.grupo === g)).filter(Boolean).map(x => linha({meta:+x.meta, ideal:+x.ideal, real:+x.real}, GR[x.grupo], 'pf-sub', `data-f="${f.filial}" ${o ? '' : 'hidden'}`)).join(''); }).join('')}
@@ -4386,7 +4388,7 @@ function monitorHtml(L, FAT) {
       </tbody></table></button>`;
   };
   const strip = `<div class="strip mstrip">
-        <div class="st"><b>${nf(tot.meta)}</b><span>Meta dia (L)</span></div>
+        <div class="st"><b>${nf(tot.meta)}</b><span>Meta dia das filiais (L)</span></div>
         <div class="st"><b>${nf(tot.cota)}</b><span>Cota disponível</span></div>
         <div class="st"><b>${nf(tot.lanc)}</b><span>Lançado${tot.vir ? ` · ${nf(tot.vir)} virados` : ''}</span></div>
         ${FAT ? `<div class="st"><b>${nf(tot.fat)}</b><span>Faturado</span></div>` : ''}
