@@ -319,7 +319,7 @@ header.com-area h1,header.com-area .who{display:none}header.com-area{gap:10px}he
 .fl-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px}.fl-bar{display:inline-block;width:70px;height:7px;background:#eef0f5;border-radius:4px;vertical-align:middle;overflow:hidden}.fl-bar i{display:block;height:100%;background:var(--or,#f28c1e)}
 .fl-lh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}.fl-lh .sp{flex:1}.fl-lh #flBusca{min-width:220px}.fl-tab td{vertical-align:middle}.fl-placa{font-family:ui-monospace,Consolas,monospace;color:#2563eb}
 .fl-st{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;background:#eef1fa;color:#1b2a6b;white-space:nowrap}.fl-st.finalizado{background:#e3f6ea;color:#1c6b3a}
-.fl-st.agendado{background:#e8f0ff;color:#1d4ed8}.fl-st.aguardando,.fl-st.aguardando_horario{background:#fff1dc;color:#a15c00}.fl-st.cadastro{background:#f3e8ff;color:#6b21a8}.fl-st.sem_pedido{background:#fde8e8;color:#b42318}
+.fl-st.agendado{background:#e8f0ff;color:#1d4ed8}.fl-st.aguardando,.fl-st.aguardando_horario{background:#fff1dc;color:#a15c00}.fl-st.cadastro{background:#f3e8ff;color:#6b21a8}.fl-st.descarregando{background:#dff6f2;color:#0f766e}.fl-falta{margin:0;font-size:13px}.fl-falta .bad,.fl-fb.bad{color:#b32a22;font-weight:700}.fl-falta .ok{color:#127a3e}.fl-falta .okb,.fl-fb.okb{color:#1d4ed8}.fl-fb{display:block;font-size:11.5px}.fl-ord{display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:12px;background:var(--g);color:#fff;font:700 12px Inter,sans-serif;padding:0 6px}.fl-st.sem_pedido{background:#fde8e8;color:#b42318}
 .fl-det{width:min(820px,100%)}.fl-dh{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.fl-dh h3 small{font-size:12px;color:#6a7285;font-weight:400}
 .fl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin:10px 0}.fl-it{border:1px solid #e3e6ee;border-radius:10px;padding:8px 10px}.fl-it.full{grid-column:1/-1}
 .fl-it span{display:block;font-size:11px;color:#6a7285;text-transform:uppercase;letter-spacing:.03em}.fl-it b{font-size:14px}.fl-etapas{flex-wrap:wrap}
@@ -1459,7 +1459,7 @@ const FL = {aba:'painel', fil:null, fils:[], terms:[], D:[], T:[], B:[], E:[], s
 FL.per.ini = (() => { const d = new Date(new Date().toLocaleString('en-US', {timeZone:'America/Sao_Paulo'})); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-01`; })();
 const FL_PROD = [['ANI','Anidro'],['HID','Hidratado'],['B100','B-100'],['GAA','Gasolina A'],['S10A','S-10A'],['S500A','S-500A']];
 const FL_PN = Object.fromEntries(FL_PROD);
-const FL_STD = {agendado:'Agendado', aguardando:'Aguardando descarga', cadastro:'Cadastro', finalizado:'Finalizado'};
+const FL_STD = {cadastro:'Cadastro', aguardando:'Aguardando descarga', agendado:'Agendado', descarregando:'Descarregando', finalizado:'Finalizado'};
 const FL_STT = {agendado:'Agendado', aguardando_horario:'Aguardando horário', cadastro:'Cadastro', sem_pedido:'Sem pedido', finalizado:'Finalizado'};
 const FL_DEST = ['Cabedelo-PB','Juazeiro-BA','LEM-BA','Candeias-BA','Senador Canedo-GO','Cuiabá-MT','Porto Nacional-TO','Betim-MG'];
 const flM3 = (l, d) => nf((+l || 0) / 1000, d == null ? ((+l || 0) % 1000 ? 3 : 0) : d);
@@ -1477,6 +1477,11 @@ const flPill = (st, map) => `<span class="fl-st ${st}">${map[st] || st}</span>`;
 const flChegada = x => Math.round((new Date(flDiaBR(x.apresentacao) + 'T12:00:00Z') - new Date(x.nf_emissao + 'T12:00:00Z')) / 864e5);
 const flMedia = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : null;
 const flCusto = x => (+x.nf_valor || 0) + (x.frete_tipo === 'FOB' ? +x.frete_valor || 0 : 0);
+// Falta na descarga = volume da NF − volume descarregado (positivo = faltou produto; negativo = sobrou).
+const flFalta = x => x.litros_nf != null && x.litros_descarga != null ? +x.litros_nf - +x.litros_descarga : null;
+const flFaltaTxt = (nfL, dsc) => { if (nfL == null || dsc == null) return ''; const f = nfL - dsc;
+  if (!f) return '<span class="ok">✓ Descarregado igual à NF.</span>';
+  return f > 0 ? `<span class="bad">⚠ Falta de ${flM3(f, 3)} m³ (${nf(100 * f / nfL, 2)}% da NF)</span>` : `<span class="okb">Sobra de ${flM3(-f, 3)} m³ (${nf(-100 * f / nfL, 2)}% da NF)</span>`; };
 
 async function telaFila(aba) {
   S.view = 'fila'; if (aba) FL.aba = aba;
@@ -1533,7 +1538,9 @@ function flPainel() {
   const cheg = D.filter(x => x.nf_emissao && x.apresentacao).map(flChegada);
   const desc = fin.filter(x => x.descarga_em && x.apresentacao).map(x => new Date(x.descarga_em) - new Date(x.apresentacao)).filter(v => v >= 0);
   const porProd = FL_PROD.map(([k, n]) => { const xs = D.filter(x => x.produto === k); return {k, n, q: xs.length, l: xs.reduce((a, x) => a + +x.litros, 0),
-    custo: xs.reduce((a, x) => a + flCusto(x), 0), ch: flMedia(xs.filter(x => x.nf_emissao && x.apresentacao).map(flChegada))}; }).filter(p => p.q);
+    custo: xs.reduce((a, x) => a + flCusto(x), 0), ch: flMedia(xs.filter(x => x.nf_emissao && x.apresentacao).map(flChegada)),
+    fal: xs.reduce((a, x) => a + (flFalta(x) || 0), 0), nfm: xs.filter(x => flFalta(x) != null).reduce((a, x) => a + +x.litros_nf, 0)}; }).filter(p => p.q);
+  const comF = fin.filter(x => flFalta(x) != null), falT = comF.reduce((a, x) => a + flFalta(x), 0), nfT = comF.reduce((a, x) => a + +x.litros_nf, 0), nFal = comF.filter(x => flFalta(x) > 0).length;
   const porTerm = terms.map(t => { const xs = fin.filter(x => x.terminal_id === t.id); return {n: t.nome, q: xs.length, l: xs.reduce((a, x) => a + +x.litros, 0),
     td: flMedia(xs.filter(x => x.descarga_em).map(x => new Date(x.descarga_em) - new Date(x.apresentacao)).filter(v => v >= 0))}; }).filter(t => t.q);
   const volFinT = porTerm.reduce((a, t) => a + t.l, 0);
@@ -1554,11 +1561,12 @@ function flPainel() {
     <div class="fl-kpis"><div><span>Veículos</span><b>${nf(D.length)}</b><em>${nf(fin.length)} finalizados</em></div>
       <div><span>Tempo médio de chegada</span><b>${cheg.length ? nf(flMedia(cheg), 1) + ' dias' : '–'}</b><em>emissão da NF → apresentação</em></div>
       <div><span>Tempo médio de descarga</span><b>${flDur(flMedia(desc))}</b><em>apresentação → descarga (${desc.length})</em></div>
-      <div><span>Volume</span><b>${flM3(vol, 1)} m³</b><em>${porProd.map(p => p.n).join(', ') || '–'}</em></div></div>
+      <div><span>Volume</span><b>${flM3(vol, 1)} m³</b><em>${porProd.map(p => p.n).join(', ') || '–'}</em></div>
+      <div class="${falT > 0 ? 'warn' : ''}"><span>Falta na descarga</span><b>${flM3(falT, 3)} m³</b><em>${nf(nFal)} veículo(s) com falta · ${nfT ? nf(100 * falT / nfT, 2) : '0'}% do volume NF</em></div></div>
     <div class="fl-2">
-      <section class="blk"><h3>Volume por produto</h3>${porProd.length ? `<table class="ptab"><thead><tr><th>Produto</th><th class="r">Descargas</th><th class="r">m³</th><th>%</th><th class="r">Custo/L</th><th class="r">Chegada</th></tr></thead><tbody>
-        ${porProd.map(p => `<tr><td><b>${p.n}</b></td><td class="r">${p.q}</td><td class="r">${flM3(p.l, 1)}</td><td>${pct(p.l, vol)}</td><td class="r">${p.l && p.custo ? 'R$ ' + nf(p.custo / p.l, 4) : '–'}</td><td class="r">${p.ch != null ? nf(p.ch, 1) + ' d' : '–'}</td></tr>`).join('')}</tbody></table>
-        <p class="sub">Custo/L = NF + frete FOB, dividido pelos litros.</p>` : '<p class="sub">Sem descargas no recorte.</p>'}</section>
+      <section class="blk"><h3>Volume por produto</h3>${porProd.length ? `<table class="ptab"><thead><tr><th>Produto</th><th class="r">Descargas</th><th class="r">m³</th><th>%</th><th class="r">Custo/L</th><th class="r">Chegada</th><th class="r">Falta m³</th></tr></thead><tbody>
+        ${porProd.map(p => `<tr><td><b>${p.n}</b></td><td class="r">${p.q}</td><td class="r">${flM3(p.l, 1)}</td><td>${pct(p.l, vol)}</td><td class="r">${p.l && p.custo ? 'R$ ' + nf(p.custo / p.l, 4) : '–'}</td><td class="r">${p.ch != null ? nf(p.ch, 1) + ' d' : '–'}</td><td class="r">${p.fal ? `<span class="fl-fb ${p.fal > 0 ? 'bad' : 'okb'}" title="${p.nfm ? nf(100 * p.fal / p.nfm, 2) + '% do volume NF' : ''}">${flM3(p.fal, 3)}</span>` : '–'}</td></tr>`).join('')}</tbody></table>
+        <p class="sub">Custo/L = NF + frete FOB, dividido pelos litros descarregados. Falta = volume da NF − volume descarregado (negativo = sobra).</p>` : '<p class="sub">Sem descargas no recorte.</p>'}</section>
       <section class="blk"><h3>Por terminal <small>(finalizadas)</small></h3>${porTerm.length ? `<table class="ptab"><thead><tr><th>Terminal</th><th class="r">Veículos</th><th class="r">m³</th><th>%</th><th class="r">Tempo médio de descarga</th></tr></thead><tbody>
         ${porTerm.map(t => `<tr><td><b>${esc(t.n)}</b></td><td class="r">${t.q}</td><td class="r">${flM3(t.l, 1)}</td><td>${pct(t.l, volFinT)}</td><td class="r">${flDur(t.td)}</td></tr>`).join('')}</tbody></table>
         <p class="sub">Só descargas finalizadas com terminal informado.</p>` : '<p class="sub">Sem descargas finalizadas com terminal.</p>'}</section></div>
@@ -1590,19 +1598,21 @@ function flLista(tp) {
   const st = FL.st[tp], dia = FL.dia[tp], q = FL.busca.trim().toLowerCase();
   const diaDe = x => ehD ? flDiaBR(x.apresentacao) : x.apresentacao;
   const xs = L.filter(x => (!st || x.status === st) && (!dia || diaDe(x) === dia) &&
-    (!q || [x.placa, x.placa_cavalo, x.motorista, x.remetente, x.nf, x.destino, x.pedido, x.transportadora, x.codigo].some(v => (v || '').toLowerCase().includes(q))));
-  const ord = ehD ? xs.sort((a, b) => (a.status === 'finalizado') - (b.status === 'finalizado') || new Date(b.apresentacao) - new Date(a.apresentacao))
+    (!q || [x.placa, x.placa_cavalo, x.motorista, x.remetente, x.nf, x.ore, x.destino, x.pedido, x.transportadora, x.codigo].some(v => (v || '').toLowerCase().includes(q))));
+  const oc = x => x.status !== 'finalizado' && x.ordem_chegada ? +x.ordem_chegada : 1e9;
+  const ord = ehD ? xs.sort((a, b) => (a.status === 'finalizado') - (b.status === 'finalizado') || oc(a) - oc(b) || new Date(b.apresentacao) - new Date(a.apresentacao))
                   : xs.sort((a, b) => (a.status === 'finalizado') - (b.status === 'finalizado') || (b.apresentacao || '').localeCompare(a.apresentacao || '') || b.id - a.id);
   const cont = k => L.filter(x => (!dia || diaDe(x) === dia) && (!k || x.status === k)).length;
   $('#flBody').innerHTML = `<section class="blk"><div class="fl-lh">
       <div class="seg">${[['', 'Todas'], ...Object.entries(MAP)].map(([k, l]) => `<button data-fs="${k}" class="${st === k ? 'on' : ''}">${l} <small>${cont(k)}</small></button>`).join('')}</div>
-      <span class="sp"></span><input id="flBusca" placeholder="Buscar placa, motorista, nota…" value="${esc(FL.busca)}">
+      <span class="sp"></span><input id="flBusca" placeholder="Buscar placa, motorista, nota, ORE…" value="${esc(FL.busca)}">
       <label class="fl-inl">Apresentação <input type="date" id="flDia" value="${dia}"></label>
       <button class="btn sm sec" id="flCsv">⬇️ CSV</button><button class="btn sm" id="flNovo">+ ${ehD ? 'Nova descarga' : 'Nova transferência'}</button></div>
-    ${ord.length ? `<table class="ptab fl-tab"><thead><tr>${ehD ? '<th>Placa</th><th>Motorista</th><th>Transportadora</th><th>Remetente</th><th>Produto</th><th class="r">m³</th><th>NF</th><th>Terminal</th><th>Apresentação</th><th>Status</th>'
+    ${ord.length ? `<table class="ptab fl-tab"><thead><tr>${ehD ? '<th title="Ordem de chegada">#</th><th>Placa</th><th>Motorista</th><th>Transportadora</th><th>Remetente</th><th>Produto</th><th class="r">m³ NF</th><th class="r">m³ descarregado</th><th>NF / ORE</th><th>Terminal</th><th>Apresentação</th><th>Status</th>'
         : '<th>Cavalo</th><th>Motorista</th><th>Produto</th><th class="r">m³</th><th>Destino</th><th>Pedido</th><th>Terminal</th><th>Apresentação</th><th>Agendamento</th><th>Status</th>'}</tr></thead><tbody>
-      ${ord.slice(0, 300).map(x => ehD ? `<tr class="clk" data-fid="${x.id}" tabindex="0"><td><b class="fl-placa">${esc(x.placa || '–')}</b></td><td>${esc(x.motorista || '')}</td><td><small>${esc(x.transportadora || '')}</small></td><td>${esc(x.remetente || '')}${x.uf ? ` <small>${esc(x.uf)}</small>` : ''}</td>
-          <td>${FL_PN[x.produto]}</td><td class="r">${flM3(x.litros)}</td><td><small>${esc(x.nf || '')}</small></td><td>${esc(flTerm(x.terminal_id)) || '<small>–</small>'}</td><td>${flDH(x.apresentacao)}</td><td>${flPill(x.status, MAP)}</td></tr>`
+      ${ord.slice(0, 300).map(x => ehD ? `<tr class="clk" data-fid="${x.id}" tabindex="0"><td>${x.ordem_chegada && x.status !== 'finalizado' ? `<span class="fl-ord">${x.ordem_chegada}</span>` : ''}</td><td><b class="fl-placa">${esc(x.placa || '–')}</b></td><td>${esc(x.motorista || '')}</td><td><small>${esc(x.transportadora || '')}</small></td><td>${esc(x.remetente || '')}${x.uf ? ` <small>${esc(x.uf)}</small>` : ''}</td>
+          <td>${FL_PN[x.produto]}</td><td class="r">${flM3(x.litros_nf ?? x.litros)}</td><td class="r">${x.litros_descarga != null ? flM3(x.litros_descarga) : '<small>–</small>'}${(f => f ? `<small class="fl-fb ${f > 0 ? 'bad' : 'okb'}">${f > 0 ? 'falta' : 'sobra'} ${flM3(Math.abs(f), 3)}</small>` : '')(flFalta(x))}</td>
+          <td><small>${esc(x.nf || '')}${x.ore ? `<br>ORE ${esc(x.ore)}` : ''}</small></td><td>${esc(flTerm(x.terminal_id)) || '<small>–</small>'}</td><td>${flDH(x.apresentacao)}</td><td>${flPill(x.status, MAP)}</td></tr>`
         : `<tr class="clk" data-fid="${x.id}" tabindex="0"><td><b class="fl-placa">${esc(x.placa_cavalo || '–')}</b></td><td>${esc(x.motorista || '')}</td><td>${FL_PN[x.produto]}</td><td class="r">${flM3(x.litros)}</td><td>${esc(x.destino || '')}</td>
           <td><small>${esc(x.pedido || '')}</small></td><td>${esc(flTerm(x.terminal_id)) || '<small>–</small>'}</td><td>${dt(x.apresentacao)}</td><td>${x.agendamento ? flDH(x.agendamento) : '<small>–</small>'}</td><td>${flPill(x.status, MAP)}</td></tr>`).join('')}</tbody></table>
       <p class="sub">${ord.length > 300 ? `Mostrando 300 de ${nf(ord.length)} (use a busca ou a data para achar os mais antigos; o CSV leva todos) · ` : `${ord.length} de ${L.length} · `}${flM3(ord.reduce((a, x) => a + +x.litros, 0), 1)} m³ · clique na linha para ver tudo, editar ou mudar a etapa</p>` : '<div class="empty">Nada encontrado.</div>'}</section>`;
@@ -1616,9 +1626,10 @@ function flLista(tp) {
 }
 function flCsv(tp, xs) {
   const ehD = tp === 'desc', n3 = l => String((+l / 1000).toFixed(3)).replace('.', ','), nv = v => v != null ? String(v).replace('.', ',') : '';
-  const cab = ehD ? ['Código','Placa','Motorista','Transportadora','Remetente','UF','Produto','m³','NF','Emissão NF','Valor NF','Frete','CT-e','Valor frete','Terminal','Apresentação','Descarga','Status']
+  const cab = ehD ? ['Código','Ordem de chegada','Placa','Motorista','Transportadora','Remetente','UF','Produto','m³ NF','m³ descarregado','Falta m³','ORE','NF','Emissão NF','Valor NF','Frete','CT-e','Valor frete','Terminal','Apresentação','Descarga','Status']
                   : ['Código','Cavalo','Carreta 1','Carreta 2','Motorista','Transportadora','Produto','m³','Destino','Pedido','NF','Terminal','Apresentação','Agendamento','Carregado','Lacres','Envelopes','Status'];
-  const lin = xs.map(x => ehD ? [x.codigo, x.placa, x.motorista, x.transportadora, x.remetente, x.uf, FL_PN[x.produto], n3(x.litros), x.nf, x.nf_emissao ? dt(x.nf_emissao) : '', nv(x.nf_valor), x.frete_tipo, x.cte,
+  const lin = xs.map(x => ehD ? [x.codigo, x.ordem_chegada ?? '', x.placa, x.motorista, x.transportadora, x.remetente, x.uf, FL_PN[x.produto], n3(x.litros_nf ?? x.litros),
+      x.litros_descarga != null ? n3(x.litros_descarga) : '', flFalta(x) != null ? n3(flFalta(x)) : '', x.ore, x.nf, x.nf_emissao ? dt(x.nf_emissao) : '', nv(x.nf_valor), x.frete_tipo, x.cte,
       nv(x.frete_valor), flTerm(x.terminal_id), flDH(x.apresentacao), x.descarga_em ? flDH(x.descarga_em) : '', FL_STD[x.status]]
     : [x.codigo, x.placa_cavalo, x.carreta1, x.carreta2, x.motorista, x.transportadora, FL_PN[x.produto], n3(x.litros), x.destino, x.pedido, x.nf, flTerm(x.terminal_id), dt(x.apresentacao),
       x.agendamento ? flDH(x.agendamento) : '', x.carregado_em ? flDH(x.carregado_em) : '', x.lacres, x.envelopes, FL_STT[x.status]]);
@@ -1634,8 +1645,9 @@ async function flDetalhe(tp, x) {
   const d = document.createElement('div'); d.className = 'modal';
   d.innerHTML = `<div class="mbox fl-det"><div class="fl-dh"><div><h3>${esc(ehD ? x.placa || '–' : x.placa_cavalo || '–')} <small>${esc(x.codigo || '')}</small></h3>
       <p class="sub">${ehD ? `${esc(x.remetente || '')}${x.uf ? ' (' + esc(x.uf) + ')' : ''} · Motorista: ${esc(x.motorista || '–')}` : `${esc(x.transportadora || '')} · Motorista: ${esc(x.motorista || '–')} · ${esc(x.destino || '')}`}</p></div>${flPill(x.status, MAP)}</div>
-    ${x.migrado ? '<p class="fl-mig">Importado do painel antigo: não lançou no estoque (essas entradas e saídas já tinham sido lançadas à mão).</p>' : x.mov_id ? `<p class="fl-ok">✅ Lançado no estoque: ${ehD ? 'entrada' : 'saída'} de ${flM3(x.litros)} m³ de ${FL_PN[x.produto]} em ${esc(flTerm(x.terminal_id))}.</p>` : x.status === 'finalizado' ? '<p class="fl-mig">Finalizado sem terminal: não lançou no estoque. Edite e informe o terminal.</p>' : ''}
-    <div class="fl-grid">${ehD ? it('Transportadora', esc(x.transportadora)) + it('Terminal', esc(flTerm(x.terminal_id))) + it('Produto e volume', `${FL_PN[x.produto]} · ${flM3(x.litros)} m³`) + it('Nº da NF', esc(x.nf)) + it('Emissão da NF', x.nf_emissao ? dt(x.nf_emissao) : '')
+    ${x.migrado ? '<p class="fl-mig">Importado do painel antigo: não lançou no estoque (essas entradas e saídas já tinham sido lançadas à mão).</p>' : x.mov_id ? `<p class="fl-ok">✅ Lançado no estoque: ${ehD ? 'entrada' : 'saída'} de ${flM3(x.litros)} m³${ehD ? ' (volume descarregado)' : ''} de ${FL_PN[x.produto]} em ${esc(flTerm(x.terminal_id))}.</p>` : x.status === 'finalizado' ? '<p class="fl-mig">Finalizado sem terminal: não lançou no estoque. Edite e informe o terminal.</p>' : ''}
+    <div class="fl-grid">${ehD ? it('Transportadora', esc(x.transportadora)) + it('Terminal', esc(flTerm(x.terminal_id))) + it('Produto', FL_PN[x.produto]) + it('Volume NF', `${flM3(x.litros_nf ?? x.litros)} m³`) + it('Volume descarregado', x.litros_descarga != null ? flM3(x.litros_descarga) + ' m³' : '')
+        + it('Falta / sobra', flFaltaTxt(x.litros_nf, x.litros_descarga)) + it('Ordem de chegada', x.ordem_chegada ?? '') + it('ORE', esc(x.ore)) + it('Nº da NF', esc(x.nf)) + it('Emissão da NF', x.nf_emissao ? dt(x.nf_emissao) : '')
         + it('Valor da NF', flBRL(x.nf_valor)) + it('Frete', esc(x.frete_tipo)) + it('CT-e', esc(x.cte)) + it('Valor do frete', flBRL(x.frete_valor)) + it('Custo total (NF + frete FOB)', custo ? flBRL(custo) : '')
         + it('Apresentação', flDH(x.apresentacao)) + it('Descarga', x.descarga_em ? flDH(x.descarga_em) : '') + it('Custo por litro', custo && +x.litros ? 'R$ ' + nf(custo / x.litros, 4) : '')
         + it('Tempo de chegada', x.nf_emissao && x.apresentacao ? nf(flChegada(x), 1) + ' dias' : '') + it('Tempo de descarga', x.descarga_em ? flDur(new Date(x.descarga_em) - new Date(x.apresentacao)) : '')
@@ -1652,8 +1664,10 @@ async function flDetalhe(tp, x) {
   d.querySelectorAll('[data-et]').forEach(b => b.onclick = async () => {
     const novo = b.dataset.et;
     if (novo === 'finalizado' && !x.terminal_id) { d.remove(); toast('Para finalizar, informe o terminal.'); return ehD ? flFormD(x, 'finalizado') : flFormT(x, 'finalizado'); }
+    if (ehD && novo === 'finalizado' && x.litros_descarga == null) { d.remove(); toast('Para finalizar, informe o volume descarregado.'); return flFormD(x, 'finalizado'); }
     b.disabled = true;
-    try { await rpc(ehD ? 'fila_descarga_salvar' : 'fila_transf_salvar', {p: {...x, status: novo, descarga_em: x.descarga_em || '', carregado_em: x.carregado_em || ''}});
+    try { await rpc(ehD ? 'fila_descarga_salvar' : 'fila_transf_salvar', {p: {...x, status: novo, descarga_em: x.descarga_em || '', carregado_em: x.carregado_em || '',
+        ...(ehD ? {litros_nf: x.litros_nf ?? x.litros, litros_descarga: x.litros_descarga ?? '', ordem_chegada: x.ordem_chegada ?? '', ore: x.ore ?? ''} : {})}});
       d.remove(); toast(novo === 'finalizado' && !x.migrado ? (ehD ? 'Finalizada ✅ Entrada lançada no estoque.' : 'Finalizada ✅ Saída lançada no estoque.') : 'Etapa atualizada.'); await flCarregar(); }
     catch(e) { b.disabled = false; toast(errTxt(e)); } });
   d.querySelector('#flDel').onclick = () => flConfirma(`Excluir ${ehD ? 'esta descarga' : 'esta transferência'}?${x.mov_id ? ' O lançamento no estoque também sai.' : ''}`, async () => {
@@ -1668,7 +1682,8 @@ const flTermOpts = (v, vazio) => (vazio ? `<option value="">${vazio}</option>` :
 const flM3In = l => l ? String((+l / 1000).toFixed(3)).replace(/\.?0+$/, '').replace('.', ',') : '';
 const flNum = s => { s = (s || '').trim(); return s === '' ? '' : String(parseFloat(s.replace(/\./g, '').replace(',', '.'))); };
 function flFormD(x, stForce) {
-  const v = x || {status: 'aguardando', produto: 'ANI', frete_tipo: 'FOB'}; const st = stForce || v.status;
+  const v = x || {status: 'cadastro', produto: 'ANI', frete_tipo: 'FOB'}; const st = stForce || v.status;
+  const vNF = v.litros_nf ?? v.litros, vDsc = v.litros_descarga ?? (x && x.status === 'finalizado' && v.litros_nf == null ? v.litros : null);
   const d = document.createElement('div'); d.className = 'modal';
   const rems = [...new Set(FL.D.map(y => y.remetente).filter(Boolean))].sort();
   d.innerHTML = `<form class="mbox fl-form" id="fdF"><h3>${x ? 'Editar descarga · ' + esc(v.placa || '') : 'Nova descarga'}</h3>
@@ -1679,7 +1694,11 @@ function flFormD(x, stForce) {
       <label>Remetente<input id="fd_rem" value="${esc(v.remetente || '')}" list="fdRems" required autocomplete="off"><datalist id="fdRems">${rems.map(r => `<option value="${esc(r)}">`).join('')}</datalist></label>
       <label>UF<input id="fd_uf" value="${esc(v.uf || '')}" maxlength="2"></label>
       <label>Produto<select id="fd_prod">${FL_PROD.map(([k, n]) => `<option value="${k}" ${v.produto === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-      <label>Volume (m³)<input id="fd_vol" inputmode="decimal" value="${flM3In(v.litros)}" placeholder="ex.: 61,281" required></label>
+      <label>Volume NF (m³)<input id="fd_vol" inputmode="decimal" value="${flM3In(vNF)}" placeholder="ex.: 61,281" required></label>
+      <label>Volume descarregado (m³)<input id="fd_vdsc" inputmode="decimal" value="${flM3In(vDsc)}" placeholder="medido na descarga"></label>
+      <label>Ordem de chegada<input id="fd_ord" type="number" min="1" max="999" step="1" value="${v.ordem_chegada ?? ''}" placeholder="1, 2, 3…"></label>
+      <label>ORE <small>(Ordem de Retirada)</small><input id="fd_ore" inputmode="numeric" maxlength="8" pattern="[0-9]{1,8}" value="${esc(v.ore || '')}" placeholder="até 8 dígitos" autocomplete="off"></label>
+      <p class="full fl-falta" id="fd_falta"></p>
       <label>Terminal<select id="fd_term">${flTermOpts(v.terminal_id, 'Ainda sem terminal')}</select></label>
       <label>Etapa<select id="fd_st">${Object.entries(FL_STD).map(([k, l]) => `<option value="${k}" ${st === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label>Nº da NF<input id="fd_nf" value="${esc(v.nf || '')}" placeholder="ex.: 5696/5695"></label>
@@ -1691,13 +1710,21 @@ function flFormD(x, stForce) {
       <label>Apresentação<input type="datetime-local" id="fd_ap" value="${flLoc(v.apresentacao) || flLoc(new Date().toISOString())}"></label>
       <label>Descarga<input type="datetime-local" id="fd_de" value="${flLoc(v.descarga_em)}"></label>
       <label class="full">Observação<input id="fd_obs" value="${esc(v.obs || '')}"></label></div>
-    <p class="sub">Ao salvar como <b>Finalizado</b>, a entrada vai sozinha para o estoque do terminal, no dia da descarga (sem a hora da descarga, usa agora).</p>
+    <p class="sub">Ao salvar como <b>Finalizado</b>, entra no estoque do terminal o <b>volume descarregado</b>, no dia da descarga (sem a hora da descarga, usa agora). A diferença para o volume da NF fica registrada como falta ou sobra. Com <b>ordem de chegada</b> preenchida, a fila segue essa ordem.</p>
     <div class="mact"><button type="button" class="btn sec" id="fdX">Cancelar</button><button class="btn">Salvar</button></div></form>`;
-  document.body.appendChild(d); mascM3(d.querySelector('#fd_vol'));
+  document.body.appendChild(d); mascM3(d.querySelector('#fd_vol'), true); mascM3(d.querySelector('#fd_vdsc'), true);
   d.querySelector('#fdX').onclick = () => d.remove();
   const g = id => d.querySelector(id).value;
+  const oreI = d.querySelector('#fd_ore'); oreI.oninput = () => { oreI.value = oreI.value.replace(/\D/g, '').slice(0, 8); };
+  const falta = () => { const n = flLer(g('#fd_vol')), q = flLer(g('#fd_vdsc')); d.querySelector('#fd_falta').innerHTML = flFaltaTxt(n, q); };
+  ['#fd_vol', '#fd_vdsc'].forEach(i => d.querySelector(i).addEventListener('input', falta)); falta();
   d.querySelector('#fdF').onsubmit = async e => { e.preventDefault(); const b = e.target.querySelector('button.btn:not(.sec)'); b.disabled = true;
-    const p = {id: x ? x.id : '', filial: FL.fil, placa: g('#fd_placa'), motorista: g('#fd_mot'), remetente: g('#fd_rem'), uf: g('#fd_uf'), produto: g('#fd_prod'), litros: flLer(g('#fd_vol')),
+    const lNF = flLer(g('#fd_vol')), lDsc = flLer(g('#fd_vdsc'));
+    if (g('#fd_st') === 'finalizado' && lDsc == null) { b.disabled = false; d.querySelector('#fd_vdsc').focus(); return toast('Para finalizar, informe o volume descarregado.'); }
+    const alto = [lNF, lDsc].filter(l => l > 100000);
+    if (alto.length && !confirm(`Volume de ${flM3(Math.max(...alto), 3)} m³ num só veículo. Uma carreta leva em torno de 30 a 70 m³.\n\nConfirma esse volume?`)) { b.disabled = false; return; }
+    const p = {id: x ? x.id : '', filial: FL.fil, placa: g('#fd_placa'), motorista: g('#fd_mot'), remetente: g('#fd_rem'), uf: g('#fd_uf'), produto: g('#fd_prod'),
+      litros_nf: lNF, litros_descarga: lDsc, ordem_chegada: g('#fd_ord'), ore: g('#fd_ore'),
       terminal_id: g('#fd_term'), status: g('#fd_st'), nf: g('#fd_nf'), nf_emissao: g('#fd_emi'), nf_valor: flNum(g('#fd_vnf')), frete_tipo: g('#fd_fr'), cte: g('#fd_cte'),
       frete_valor: flNum(g('#fd_vfr')), apresentacao: flISO(g('#fd_ap')), descarga_em: flISO(g('#fd_de')), obs: g('#fd_obs')};
     try { const id = await rpc('fila_descarga_salvar', {p}); await rpc('fila_descarga_transp', {p_id: id, p_transp: g('#fd_tr')}).catch(() => {}); d.remove(); toast(p.status === 'finalizado' && !(x && x.migrado) ? 'Descarga finalizada ✅ Entrada lançada no estoque.' : 'Descarga salva ✅'); FL.aba = 'desc'; await flCarregar(); }
@@ -1729,7 +1756,7 @@ function flFormT(x, stForce) {
       <label class="full">Observação<input id="ft_obs" value="${esc(v.obs || '')}"></label></div>
     <p class="sub">Ao salvar como <b>Finalizado</b>, a saída vai sozinha para o estoque do terminal de carregamento. Quando chegar no destino, a base de lá registra a descarga.</p>
     <div class="mact"><button type="button" class="btn sec" id="ftX">Cancelar</button><button class="btn">Salvar</button></div></form>`;
-  document.body.appendChild(d); mascM3(d.querySelector('#ft_vol'));
+  document.body.appendChild(d); mascM3(d.querySelector('#ft_vol'), true);
   d.querySelector('#ftX').onclick = () => d.remove();
   const g = id => d.querySelector(id).value;
   d.querySelector('#ftF').onsubmit = async e => { e.preventDefault(); const b = e.target.querySelector('button.btn:not(.sec)'); b.disabled = true;
@@ -1786,16 +1813,20 @@ function flBomb() {
   $('#flBody').innerHTML = `<div class="fl-2"><form class="blk fl-form" id="fbF"><h3>🔁 Novo bombeio</h3>
       <div class="pform"><label>Terminal que recebe<select id="fb_term" required>${terms.length > 1 ? '<option value="">Escolha…</option>' : ''}${terms.map(t => `<option value="${t.id}">${esc(t.nome)}</option>`).join('')}</select></label>
       <label>Produto<select id="fb_prod">${FL_PROD.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
-      <label>Volume (m³)<input id="fb_vol" inputmode="decimal" required placeholder="ex.: 500"></label>
+      <label>Volume NF (m³)<input id="fb_nfl" inputmode="decimal" placeholder="se houver nota"></label>
+      <label>Volume bombeado (m³)<input id="fb_vol" inputmode="decimal" required placeholder="ex.: 500"></label>
+      <p class="full fl-falta" id="fb_falta"></p>
       <label>Data<input type="date" id="fb_dt" value="${iso(hojeSP())}" max="${iso(hojeSP())}"></label>
       <label class="full">Observação<input id="fb_obs" placeholder="opcional"></label></div>
-      <p class="sub">Entra no estoque do terminal na hora em que você salva.</p><div class="mact"><button class="btn">Lançar bombeio</button></div></form>
-    <section class="blk"><h3>Bombeios lançados</h3>${L.length ? `<table class="ptab"><thead><tr><th>Data</th><th>Terminal</th><th>Produto</th><th class="r">m³</th><th>Origem / NF</th><th>Obs.</th><th></th></tr></thead><tbody>
-      ${L.slice(0, 300).map(b => `<tr><td>${dt(b.data)}</td><td>${esc(flTerm(b.terminal_id)) || '<small>–</small>'}</td><td>${FL_PN[b.produto]}</td><td class="r"><b>${flM3(b.litros)}</b></td><td><small>${esc([b.remetente, b.nf].filter(Boolean).join(' · '))}</small></td><td><small>${esc(b.obs || '')}${b.migrado ? ' <i>(planilha)</i>' : ''}</small></td><td>${b.migrado ? '' : `<button class="lnk" data-bdel="${b.id}">Excluir</button>`}</td></tr>`).join('')}</tbody></table>${L.length > 300 ? `<p class="sub">Mostrando os 300 mais recentes de ${nf(L.length)}.</p>` : ''}`
+      <p class="sub">Entra no estoque do terminal o <b>volume bombeado</b>, na hora em que você salva. Com o volume da NF, a diferença fica registrada como falta ou sobra.</p><div class="mact"><button class="btn">Lançar bombeio</button></div></form>
+    <section class="blk"><h3>Bombeios lançados</h3>${L.length ? `<table class="ptab"><thead><tr><th>Data</th><th>Terminal</th><th>Produto</th><th class="r">m³ NF</th><th class="r">m³ bombeado</th><th>Origem / NF</th><th>Obs.</th><th></th></tr></thead><tbody>
+      ${L.slice(0, 300).map(b => `<tr><td>${dt(b.data)}</td><td>${esc(flTerm(b.terminal_id)) || '<small>–</small>'}</td><td>${FL_PN[b.produto]}</td><td class="r">${flM3(b.litros_nf ?? b.litros)}</td><td class="r"><b>${flM3(b.litros)}</b>${(f => f ? `<small class="fl-fb ${f > 0 ? 'bad' : 'okb'}">${f > 0 ? 'falta' : 'sobra'} ${flM3(Math.abs(f), 3)}</small>` : '')(b.litros_nf != null ? +b.litros_nf - +b.litros : null)}</td><td><small>${esc([b.remetente, b.nf].filter(Boolean).join(' · '))}</small></td><td><small>${esc(b.obs || '')}${b.migrado ? ' <i>(planilha)</i>' : ''}</small></td><td>${b.migrado ? '' : `<button class="lnk" data-bdel="${b.id}">Excluir</button>`}</td></tr>`).join('')}</tbody></table>${L.length > 300 ? `<p class="sub">Mostrando os 300 mais recentes de ${nf(L.length)}.</p>` : ''}`
       : '<p class="sub">Nenhum bombeio lançado ainda.</p>'}</section></div>`;
-  mascM3($('#fb_vol'));
+  mascM3($('#fb_vol')); mascM3($('#fb_nfl'));
+  const fbF = () => { $('#fb_falta').innerHTML = flFaltaTxt(flLer($('#fb_nfl').value), flLer($('#fb_vol').value)); };
+  ['#fb_vol', '#fb_nfl'].forEach(i => $(i).addEventListener('input', fbF));
   $('#fbF').onsubmit = async e => { e.preventDefault(); const b = e.target.querySelector('button.btn'); b.disabled = true;
-    try { await rpc('fila_bombeio_salvar', {p: {terminal_id: $('#fb_term').value, produto: $('#fb_prod').value, litros: flLer($('#fb_vol').value), data: $('#fb_dt').value, obs: $('#fb_obs').value}});
+    try { await rpc('fila_bombeio_salvar', {p: {terminal_id: $('#fb_term').value, produto: $('#fb_prod').value, litros: flLer($('#fb_vol').value), litros_nf: flLer($('#fb_nfl').value) ?? '', data: $('#fb_dt').value, obs: $('#fb_obs').value}});
       toast('Bombeio lançado ✅ Entrada no estoque.'); await flCarregar(); } catch(err) { b.disabled = false; toast(errTxt(err)); } };
   $('#flBody').querySelectorAll('[data-bdel]').forEach(b => b.onclick = () => flConfirma('Excluir este bombeio? A entrada no estoque também sai.', async () => {
     try { await rpc('fila_excluir', {p_tipo: 'bombeio', p_id: +b.dataset.bdel}); toast('Bombeio excluído.'); await flCarregar(); } catch(e) { toast(errTxt(e)); } }));
@@ -2470,7 +2501,10 @@ const podeEst = () => S.me && (['supervisor','gerente_corp','faturamento','logis
 const m3 = v => v == null ? '–' : (Math.abs(v) >= 100000 || Math.round(v) % 1000 === 0 ? nf(v / 1000) : nf(v / 1000, 1).replace(/,0$/, ''));
 const fmtL = v => v == null ? '–' : `${m3(v)} m³`;
 const lerM3 = s => { s = (s || '').replace(/\./g, '').replace(',', '.').replace(/[^\d.]/g, ''); return s === '' ? '' : Math.round(parseFloat(s) * 1000); };
-const mascM3 = i => i.addEventListener('input', () => { let v = i.value.replace(/[^\d,]/g, ''); const k = v.indexOf(',');
+const mascM3 = (i, pontoDecimal) => i.addEventListener('input', e => { let raw = i.value;
+  // Na Fila (volume de um veículo), ponto digitado = vírgula decimal: "61.324" é 61,324 m³, não 61 mil m³. Antes o ponto sumia e o volume saía mil vezes maior.
+  if (pontoDecimal && e && e.data === '.' && !raw.includes(',')) { const c = (i.selectionStart || raw.length) - 1, p = raw[c] === '.' ? c : raw.lastIndexOf('.'); raw = raw.slice(0, p) + ',' + raw.slice(p + 1); }
+  let v = raw.replace(/[^\d,]/g, ''); const k = v.indexOf(',');
   let a = k >= 0 ? v.slice(0, k) : v, b = k >= 0 ? v.slice(k + 1).replace(/,/g, '').slice(0, 3) : null;
   a = a.replace(/^0+(?=\d)/, ''); i.value = (a ? Number(a).toLocaleString('pt-BR') : (b != null ? '0' : '')) + (b != null ? ',' + b : ''); });
 // Produto final que dá para fazer com os componentes de UM terminal (a mistura sai sempre do mesmo terminal).
@@ -2527,7 +2561,7 @@ function cartaoDisp(terms, its) {
       <tr><th>Produto C</th>${porT.length > 1 ? porT.map(r => `<th class="r">${esc(r.t.nome)}</th>`).join('') : ''}<th class="r">Volume</th><th class="c">Dias</th></tr></thead>
       <tbody>${pfs.map(c => { const v = vF(c[0]), d = md[c[0]] ? v / md[c[0]] : null;
         return `<tr><td><b>${c[1]}</b></td>${porT.length > 1 ? porT.map(r => `<td class="r">${r.f[c[2]] ? m3(r.f[c[0]]) : '–'}</td>`).join('') : ''}<td class="r"><b>${m3(v)}</b></td><td class="c"><span class="dd ${diasCls(d)}">${fmtD(d)}</span></td></tr>`; }).join('')}</tbody></table></div></div>
-    <p class="sub">Estoque informado pela base, sem lastro (o lastro é só para conhecimento). Trânsito = descargas da Fila de descarga que ainda não foram finalizadas (agendado, aguardando, cadastro); não entra no estoque nem no produto C, e sai do trânsito sozinho quando a descarga é finalizada. Estoque total = estoque + lastro + trânsito. Gasolina C = 68% gasolina A + 32% anidro; diesel C = 85% diesel A + 15% B100, com o B100 dividido entre S10 e S500 pela meta da filial (${Math.round(100 * r10)}% / ${100 - Math.round(100 * r10)}%) e a sobra de um indo para o outro. O produto C é calculado em cada terminal e somado. Dias = estoque ÷ meta diária (meta do mês ÷ dias de venda).${sobra.length ? ` <b>B100 sobrando:</b> ${sobra.map(r => `${esc(r.t.nome)} ${m3(r.f.sobraB)} m³`).join(' · ')}.` : ''}</p></section>`;
+    <p class="sub">Estoque informado pela base, sem lastro (o lastro é só para conhecimento). Trânsito = descargas da Fila de descarga que ainda não foram finalizadas (cadastro, aguardando, agendado, descarregando); não entra no estoque nem no produto C, e sai do trânsito sozinho quando a descarga é finalizada. Estoque total = estoque + lastro + trânsito. Gasolina C = 68% gasolina A + 32% anidro; diesel C = 85% diesel A + 15% B100, com o B100 dividido entre S10 e S500 pela meta da filial (${Math.round(100 * r10)}% / ${100 - Math.round(100 * r10)}%) e a sobra de um indo para o outro. O produto C é calculado em cada terminal e somado. Dias = estoque ÷ meta diária (meta do mês ÷ dias de venda).${sobra.length ? ` <b>B100 sobrando:</b> ${sobra.map(r => `${esc(r.t.nome)} ${m3(r.f.sobraB)} m³`).join(' · ')}.` : ''}</p></section>`;
 }
 async function telaEstoque(volta) {
   EST.volta = volta || EST.volta; S.view = 'est'; clearInterval(F.timer); clearInterval(P.timer);
