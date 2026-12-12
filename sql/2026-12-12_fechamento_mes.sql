@@ -1,0 +1,13 @@
+-- Fechamento: confere o mês inteiro com o Qlik a cada fechamento.
+-- Aplicado no Supabase da nuvem em 12/12/2026. As definições completas ficaram no banco
+-- (private.vendas_importar_lote, private.vendas_substituir_lote, public.vendas_conferir_dia,
+-- public.fechamento_preparar); a cópia anterior está em backup_auditoria.funcoes_20261212.
+-- Resumo do que mudou:
+--  1. private.vendas_substituir_lote(lote, descricao): apaga as notas do período do lote e grava as do Qlik.
+--     Trava: se num dia o Qlik trouxer menos de 70% das notas que o CRM tem (com 20+ notas), aborta sem apagar.
+--  2. public.vendas_conferir_dia(dia, vendas): o CRM chama para cada dia do mês antes do dia que fecha (só Hugo/Gabriel).
+--  3. private.vendas_importar_lote: aceita devoluções (volume negativo) e cria o cliente sem cadastro já na
+--     carteira certa (código, código Qlik, "PI 01 (TERESINA)" -> PI 01, "MT- SINOP" -> SNP 01; sem carteira se não achar).
+--  4. public.fechamento_preparar: não descarta mais notas de cliente sem cadastro nem notas já existentes;
+--     substitui o dia pelas notas do Qlik.
+-- No servidor da Larco: se o banco for copiado da nuvem (caminho recomendado no roteiro), isso já vai junto.
